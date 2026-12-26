@@ -49,24 +49,28 @@ class SyllabusTopic {
   final String summary;
   final List<String> theoryParagraphs;
   final List<String> keyPoints;
+  final String? analogy;
+  final String? commonMistake;
   final String? formulaBox;
   final String? workedExample;
   final String? examTip;
-  final String diagramKey; // matches ConceptDiagram painter key
+  final String? diagramKey; // null when no exact verified diagram applies
   final String? diagramCaption;
-  final String? wikiLookupTitle; // optional live Wikipedia diagram image fallback
+  final String? wikiLookupTitle; // optional live Wikipedia image/photo lookup
 
   const SyllabusTopic({
     required this.id,
     required this.title,
-    this.minutes = 12,
+    this.minutes = 10,
     required this.summary,
     required this.theoryParagraphs,
     required this.keyPoints,
+    this.analogy,
+    this.commonMistake,
     this.formulaBox,
     this.workedExample,
     this.examTip,
-    this.diagramKey = 'concept_flow',
+    this.diagramKey,
     this.diagramCaption,
     this.wikiLookupTitle,
   });
@@ -167,7 +171,7 @@ class LeetCodeProblem {
   final String editorial;
   final String timeComplexity;
   final String spaceComplexity;
-  final String diagramKey;
+  final String? diagramKey;
   final int xpReward;
 
   const LeetCodeProblem({
@@ -189,7 +193,7 @@ class LeetCodeProblem {
     required this.editorial,
     required this.timeComplexity,
     required this.spaceComplexity,
-    this.diagramKey = 'array_memory',
+    this.diagramKey,
     required this.xpReward,
   });
 }

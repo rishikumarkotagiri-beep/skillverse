@@ -90,11 +90,13 @@ class _AuthScreenState extends State<AuthScreen> {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
                 Container(
                   width: 66,
                   height: 66,
@@ -183,12 +185,16 @@ class _AuthScreenState extends State<AuthScreen> {
                           const SizedBox(height: 12),
                           DropdownButtonFormField<String>(
                             initialValue: _selectedClass,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Your Class / Track',
                               prefixIcon: Icon(Icons.school_outlined),
                             ),
                             items: _classOptions
-                                .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                                .map((c) => DropdownMenuItem(
+                                      value: c,
+                                      child: Text(c, overflow: TextOverflow.ellipsis),
+                                    ))
                                 .toList(),
                             onChanged: (v) {
                               if (v != null) setState(() => _selectedClass = v);
@@ -253,6 +259,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

@@ -49,7 +49,7 @@ class ContentRepository {
           editorial: m['editorial'] as String,
           timeComplexity: m['timeComplexity'] as String,
           spaceComplexity: m['spaceComplexity'] as String,
-          diagramKey: (m['diagramKey'] as String?) ?? 'array_memory',
+          diagramKey: m['diagramKey'] as String?,
           xpReward: (m['xpReward'] as num?)?.toInt() ?? 50,
         );
       }).toList();
@@ -57,7 +57,7 @@ class ContentRepository {
         LeetCodeBank.replaceProblems(loaded);
       }
 
-      // 2. Parse 604 deep multi-topic syllabus entries
+      // 2. Parse deep multi-topic syllabus entries
       final rawSyllabus = jsonDecode(results[1]) as Map<String, dynamic>;
       final parsed = <String, List<SyllabusTopic>>{};
       rawSyllabus.forEach((chapterId, listRaw) {
@@ -70,10 +70,12 @@ class ContentRepository {
             summary: m['summary'] as String,
             theoryParagraphs: (m['theoryParagraphs'] as List).cast<String>(),
             keyPoints: (m['keyPoints'] as List).cast<String>(),
+            analogy: m['analogy'] as String?,
+            commonMistake: m['commonMistake'] as String?,
             formulaBox: m['formulaBox'] as String?,
             workedExample: m['workedExample'] as String?,
             examTip: m['examTip'] as String?,
-            diagramKey: (m['diagramKey'] as String?) ?? 'concept_flow',
+            diagramKey: m['diagramKey'] as String?,
             diagramCaption: m['diagramCaption'] as String?,
             wikiLookupTitle: m['wikiLookupTitle'] as String?,
           );

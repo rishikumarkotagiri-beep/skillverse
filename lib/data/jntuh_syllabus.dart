@@ -11,7 +11,7 @@ class JntuhSyllabusData {
     String theory, {
     String? formula,
     String? example,
-    String diagram = 'concept_flow',
+    String? diagram,
     String? wiki,
     String? tip,
   }) {
@@ -30,7 +30,7 @@ class JntuhSyllabusData {
           formulaBox: formula,
           workedExample: example,
           diagramKey: diagram,
-          diagramCaption: title,
+          diagramCaption: diagram != null ? title : null,
           wikiLookupTitle: wiki ?? title,
           keyPoints: [overview],
           examTip: tip ?? 'High-priority JNTUH semester exam unit — draw neat diagrams & box final formulas.',
@@ -69,7 +69,7 @@ class JntuhSyllabusData {
           'Rank, eigenvalues, Cayley-Hamilton, mean value theorems & multivariable calculus.', [
         _unit('c11_m1_u1', 1, 'Matrices & Linear Systems', 'Echelon form, rank, Gauss elimination & consistency.',
             'Reduce matrix A to row-echelon form. Rank = number of non-zero rows. System AX=B is consistent iff Rank(A) = Rank([A|B]).',
-            formula: 'Consistent: ρ(A) = ρ([A|B]) | Unique if ρ = n', diagram: 'array_memory'),
+            formula: 'Consistent: ρ(A) = ρ([A|B]) | Unique if ρ = n', diagram: 'matrix_grid'),
         _unit('c11_m1_u2', 2, 'Eigenvalues & Cayley-Hamilton', 'Characteristic polynomial |A−λI|=0 & diagonalization.',
             'Every square matrix satisfies its own characteristic equation. Use Cayley-Hamilton to find A⁻¹ and high powers Aⁿ easily.',
             formula: '|A − λI| = 0  |  Σλᵢ = trace(A)  |  Πλᵢ = det(A)'),
@@ -81,7 +81,7 @@ class JntuhSyllabusData {
           'Molecular structure, water treatment, electrochemistry, batteries, polymers & fuels.', [
         _unit('c11_ch_u1', 1, 'Water Hardness & Treatment', 'Temporary/permanent hardness, EDTA, zeolite & RO.',
             'Hardness is caused by dissolved Ca²⁺ and Mg²⁺ salts. Ion-exchange resins & Reverse Osmosis soften water for boilers.',
-            formula: 'Hardness expressed in ppm of CaCO₃ equivalent', diagram: 'ph_scale'),
+            formula: 'Hardness expressed in ppm of CaCO₃ equivalent'),
         _unit('c11_ch_u2', 2, 'Batteries, Corrosion & Fuels', 'Li-ion battery, electrochemical corrosion & octane/cetane.',
             'Lithium-ion batteries deliver high energy density with intercalation electrodes. Corrosion is prevented via galvanizing and cathodic protection.'),
       ]),
@@ -89,7 +89,7 @@ class JntuhSyllabusData {
           'Algorithms, flowcharts, C syntax, arrays, pointers, functions, structs & files.', [
         _unit('c11_pps_u1', 1, 'C Basics, Loops & Functions', 'Data types, operators, recursion & parameter passing.',
             'Call-by-value copies arguments; call-by-reference passes pointers so functions modify original variables.',
-            formula: 'int fact(int n){ return n<=1 ? 1 : n*fact(n-1); }', diagram: 'concept_flow'),
+            formula: 'int fact(int n){ return n<=1 ? 1 : n*fact(n-1); }'),
         _unit('c11_pps_u2', 2, 'Pointers, Arrays, Structs & Files', 'Dynamic memory malloc/free, strings & file I/O.',
             'Pointers store memory addresses; always check malloc() != NULL and call free() when done.',
             formula: 'int *p = (int*)malloc(n * sizeof(int));', diagram: 'array_memory'),
@@ -118,13 +118,13 @@ class JntuhSyllabusData {
             formula: 'Δx·Δp ≥ ħ/2 | Eₙ = n²h²/(8mL²)', diagram: 'atom_bohr'),
         _unit('c12_ph_u2', 2, 'Lasers & Optical Fibers', 'Population inversion, total internal reflection & numerical aperture.',
             'Optical fibers trap light by Total Internal Reflection when incidence angle exceeds critical angle.',
-            formula: 'NA = √(n₁² − n₂²)', diagram: 'wave'),
+            formula: 'NA = √(n₁² − n₂²)', diagram: 'optical_fiber'),
       ]),
       _sub('cse_12_edc', 'EC205ES', 'Electronic Devices & Circuits', 'CSE 1-2', 0xFFEC4899, 'science',
           'PN diode, rectifiers, Zener regulator, BJT CE/CB/CC & MOSFET basics.', [
         _unit('c12_edc_u1', 1, 'Diodes, Rectifiers & Transistors', 'Forward/reverse bias, ripple factor & BJT biasing.',
             'A PN diode conducts in forward bias (~0.7V Si). Full-wave bridge rectifiers double ripple frequency vs half-wave.',
-            formula: 'I_C = β·I_B  |  I_E = I_B + I_C', diagram: 'ohms_law'),
+            formula: 'I_C = β·I_B  |  I_E = I_B + I_C', diagram: 'pn_junction'),
       ]),
       _sub('cse_12_py', 'CS206ES', 'Python Programming Lab', 'CSE 1-2', 0xFF7C5CFC, 'code',
           'Python scripting, collections, functions, OOP, files & libraries.', [
@@ -140,29 +140,25 @@ class JntuhSyllabusData {
             'Group adjacent 1s in powers of 2 (1, 2, 4, 8) on K-Maps to derive minimal gate expressions.',
             formula: '(A+B)\' = A\'·B\'  |  (A·B)\' = A\'+B\''),
         _unit('c21_de_u2', 2, 'Flip-Flops, Counters & Registers', 'SR, JK, D, T flip-flops & synchronous/ripple counters.',
-            'Sequential circuits depend on present inputs AND previous stored state via clocked flip-flops.',
-            diagram: 'stack_queue'),
+            'Sequential circuits depend on present inputs AND previous stored state via clocked flip-flops.', diagram: 'flip_flop_clock'),
       ]),
       _sub('cse_21_ds', 'CS302PC', 'Data Structures', 'CSE 2-1', 0xFF38BDF8, 'account_tree',
           'Stacks, queues, linked lists, trees, BST, AVL, heaps, graphs, sorting & hashing.', [
         _unit('c21_ds_u1', 1, 'Linear DS & Hashing', 'Linked lists, stacks, queues, infix→postfix & collision resolution.',
-            'Stack evaluates postfix expressions in O(n). Hash tables achieve average O(1) search.',
-            diagram: 'linked_list'),
+            'Stack evaluates postfix expressions in O(n). Hash tables achieve average O(1) search.', diagram: 'linked_list'),
         _unit('c21_ds_u2', 2, 'Trees, AVL, Heaps & Graphs', 'BST traversals, rotations, BFS/DFS, Dijkstra & MST.',
-            'AVL trees maintain |balance factor| ≤ 1 via LL, RR, LR, RL rotations guaranteeing O(log n) height.',
-            diagram: 'binary_tree'),
+            'AVL trees maintain |balance factor| ≤ 1 via LL, RR, LR, RL rotations guaranteeing O(log n) height.', diagram: 'binary_tree'),
       ]),
       _sub('cse_21_coa', 'CS304PC', 'Computer Organization & Architecture', 'CSE 2-1', 0xFFA855F7, 'storage',
           'CPU registers, instruction cycle, pipelining, cache mapping & I/O DMA.', [
         _unit('c21_coa_u1', 1, 'Pipelining & Cache Memory', 'RISC vs CISC, hazards, direct/associative/set-associative cache.',
             'Pipelining overlaps fetch/decode/execute stages to raise instruction throughput near 1 IPC.',
-            formula: 'AMAT = Hit Time + Miss Rate × Miss Penalty', diagram: 'array_memory'),
+            formula: 'AMAT = Hit Time + Miss Rate × Miss Penalty'),
       ]),
       _sub('cse_21_java', 'CS305PC', 'OOP Through Java', 'CSE 2-1', 0xFFEC4899, 'code',
           'Classes, inheritance, interfaces, exceptions, multithreading & JDBC/Swing.', [
         _unit('c21_java_u1', 1, 'OOP, Exceptions & Threads', 'Abstract classes vs interfaces, try/catch/finally & Runnable.',
-            'Polymorphism enables dynamic method dispatch at runtime; synchronized blocks prevent thread race conditions.',
-            diagram: 'concept_flow'),
+            'Polymorphism enables dynamic method dispatch at runtime; synchronized blocks prevent thread race conditions.'),
       ]),
       _sub('cse_21_cosm', 'MA303BS', 'Computer Oriented Statistical Methods', 'CSE 2-1', 0xFF10B981, 'calculate',
           'Probability, Bayes theorem, Binomial/Poisson/Normal, hypothesis testing & Markov chains.', [
@@ -176,13 +172,13 @@ class JntuhSyllabusData {
           'Propositional logic, relations, posets, combinatorics, recurrences & graph theory.', [
         _unit('c22_dm_u1', 1, 'Logic, Sets & Graph Theory', 'Truth tables, equivalence relations, planar graphs & Euler formula.',
             'For any connected planar graph, Euler’s formula links vertices, edges & regions: V − E + R = 2.',
-            formula: 'V − E + R = 2  |  Σ deg(v) = 2|E|', diagram: 'binary_tree'),
+            formula: 'V − E + R = 2  |  Σ deg(v) = 2|E|'),
       ]),
       _sub('cse_22_os', 'CS402PC', 'Operating Systems', 'CSE 2-2', 0xFF7C5CFC, 'storage',
           'Processes, CPU scheduling, synchronization, deadlocks, paging & file systems.', [
         _unit('c22_os_u1', 1, 'CPU Scheduling & Deadlocks', 'FCFS, SJF, Round Robin, semaphores & Banker’s algorithm.',
             'Deadlock requires ALL 4 Coffman conditions: Mutual Exclusion, Hold & Wait, No Preemption, Circular Wait.',
-            formula: 'Turnaround = Completion − Arrival | Wait = TAT − Burst', diagram: 'stack_queue'),
+            formula: 'Turnaround = Completion − Arrival | Wait = TAT − Burst', diagram: 'cpu_scheduling'),
         _unit('c22_os_u2', 2, 'Memory Management & Paging', 'Virtual memory, TLB, page faults, LRU & Belady’s anomaly.',
             'Paging eliminates external fragmentation by mapping fixed-size virtual pages onto physical frames.',
             formula: 'EAT = h(c+m) + (1−h)(c+2m)'),
@@ -193,7 +189,7 @@ class JntuhSyllabusData {
             'BCNF eliminates redundancy caused by non-superkey determinants: for every X→Y, X must be a superkey.',
             formula: 'ACID: Atomicity · Consistency · Isolation · Durability', diagram: 'sql_pipeline'),
       ]),
-      _sub('cse_22_se', 'CS404PC', 'Software Engineering', 'CSE 2-2', 0xFFF59E0B, 'concept_flow',
+      _sub('cse_22_se', 'CS404PC', 'Software Engineering', 'CSE 2-2', 0xFFF59E0B, 'code',
           'SDLC, Agile/Scrum, SRS, UML diagrams, testing strategies & COCOMO.', [
         _unit('c22_se_u1', 1, 'SDLC Models & Testing', 'Waterfall vs Agile, black-box vs white-box & cyclomatic complexity.',
             'Cyclomatic complexity measures independent paths in a control flow graph.',
@@ -211,13 +207,12 @@ class JntuhSyllabusData {
           'OSI vs TCP/IP, framing, CRC, IP subnetting, TCP congestion, HTTP & DNS.', [
         _unit('c31_cn_u1', 1, 'OSI Layers, Subnetting & TCP/UDP', '3-way handshake (SYN, SYN-ACK, ACK), CIDR & routing.',
             'TCP guarantees reliable ordered delivery with flow/congestion control; UDP offers low-overhead best-effort delivery.',
-            formula: 'Usable hosts = 2^(32 − prefix) − 2', diagram: 'sql_pipeline'),
+            formula: 'Usable hosts = 2^(32 − prefix) − 2', diagram: 'osi_layers'),
       ]),
       _sub('cse_31_devops', 'CS503PC', 'DevOps & Cloud Basics', 'CSE 3-1', 0xFF7C5CFC, 'bug_report',
           'Git workflows, CI/CD pipelines, Docker containers, Kubernetes & automated testing.', [
         _unit('c31_do_u1', 1, 'CI/CD, Docker & Monitoring', 'Build → Test → Containerize → Deploy → Observe.',
-            'Docker packages code + runtime + dependencies into reproducible lightweight containers sharing the host OS kernel.',
-            diagram: 'concept_flow'),
+            'Docker packages code + runtime + dependencies into reproducible lightweight containers sharing the host OS kernel.'),
       ]),
     ],
     '3-2': [
@@ -225,13 +220,12 @@ class JntuhSyllabusData {
           'Supervised/unsupervised ML, decision trees, SVM, neural nets, bias-variance & metrics.', [
         _unit('c32_ml_u1', 1, 'Regression, Classification & Evaluation', 'Gradient descent, logistic regression, SVM & ROC-AUC.',
             'Never evaluate solely on accuracy for imbalanced data — measure Precision, Recall, F1 & PR-AUC.',
-            formula: 'F1 = 2·(P·R)/(P+R)', diagram: 'bigo_curves'),
+            formula: 'F1 = 2·(P·R)/(P+R)'),
       ]),
       _sub('cse_32_flat', 'CS602PC', 'Formal Languages & Automata Theory', 'CSE 3-2', 0xFFA855F7, 'account_tree',
           'DFA, NFA, Regular Expressions, CFG, PDA & Turing Machines.', [
         _unit('c32_fl_u1', 1, 'Finite Automata & Pumping Lemma', 'Chomsky hierarchy: Regular ⊂ CFG ⊂ CSG ⊂ RE.',
-            'Every NFA has an equivalent DFA via subset construction. Use Pumping Lemma to prove languages are non-regular.',
-            diagram: 'binary_tree'),
+            'Every NFA has an equivalent DFA via subset construction. Use Pumping Lemma to prove languages are non-regular.'),
       ]),
       _sub('cse_32_ai', 'CS603PC', 'Artificial Intelligence', 'CSE 3-2', 0xFFF59E0B, 'psychology',
           'A* search, alpha-beta pruning, knowledge representation, Bayesian nets & planning.', [
@@ -250,8 +244,7 @@ class JntuhSyllabusData {
       _sub('cse_41_cd', 'CS702PC', 'Compiler Design', 'CSE 4-1', 0xFF38BDF8, 'code',
           'Lexical analysis, LL(1)/LR parsers, syntax-directed translation, TAC & optimization.', [
         _unit('c41_cd_u1', 1, 'Phases of a Compiler', 'Lex → Parse → Semantic → IR → Optimize → CodeGen.',
-            'Lexical analyzer emits tokens; parser builds AST and checks grammar rules.',
-            diagram: 'sql_pipeline'),
+            'Lexical analyzer emits tokens; parser builds AST and checks grammar rules.', diagram: 'compiler_phases'),
       ]),
       _sub('cse_41_p1', 'CS703PR', 'Major Project Stage I', 'CSE 4-1', 0xFF22C55E, 'auto_awesome',
           'Literature survey, problem formulation, system architecture & working prototype.', [
@@ -268,8 +261,7 @@ class JntuhSyllabusData {
       _sub('cse_42_el', 'CS802PE', 'Open / Professional Electives', 'CSE 4-2', 0xFF10B981, 'web',
           'Big Data Analytics, Cloud Computing, Blockchain, Generative AI & Edge IoT.', [
         _unit('c42_el_u1', 1, 'Cloud & Distributed Systems Overview', 'CAP theorem, horizontal scaling, load balancing & caching.',
-            'CAP theorem: during a network partition (P), choose Consistency (C) or Availability (A).',
-            diagram: 'concept_flow'),
+            'CAP theorem: during a network partition (P), choose Consistency (C) or Availability (A).'),
       ]),
     ],
   };
@@ -281,16 +273,16 @@ class JntuhSyllabusData {
           'Rank, eigenvalues, Cayley-Hamilton & multivariable calculus.', [
         _unit('e11_m1_u1', 1, 'Matrices, Rank & Eigenvalues', 'Echelon form, Cayley-Hamilton & quadratic forms.',
             'Reduce to echelon form to find rank and test linear system consistency.',
-            formula: '|A − λI| = 0', diagram: 'array_memory'),
+            formula: '|A − λI| = 0', diagram: 'matrix_grid'),
       ]),
       _sub('ece_11_phy', 'PH102BS', 'Applied Physics', 'ECE 1-1', 0xFFA855F7, 'science',
           'Quantum mechanics, semiconductors, LED/solar cells, nanotechnology & lasers/optical fibers.', [
         _unit('e11_ph_u1', 1, 'Semiconductors & P-N Devices', 'Intrinsic/extrinsic, Hall effect, PN/Zener diodes & BJT.',
             'Hall effect measures carrier concentration and identifies whether a semiconductor is p-type or n-type.',
-            formula: 'V_H = (I·B) / (n·q·t)', diagram: 'atom_bohr'),
+            formula: 'V_H = (I·B) / (n·q·t)', diagram: 'pn_junction'),
         _unit('e11_ph_u2', 2, 'Lasers & Optical Fibers', 'Einstein coefficients, TIR, acceptance angle & fiber losses.',
             'Light propagates inside glass fibers through Total Internal Reflection (core n₁ > cladding n₂).',
-            formula: 'NA = √(n₁² − n₂²)', diagram: 'wave'),
+            formula: 'NA = √(n₁² − n₂²)', diagram: 'optical_fiber'),
       ]),
       _sub('ece_11_c', 'EC103ES', 'C Programming for Engineers', 'ECE 1-1', 0xFF7C5CFC, 'code',
           'Control flow, functions, arrays, pointers, structures & embedded-ready C.', [
@@ -309,7 +301,7 @@ class JntuhSyllabusData {
       _sub('ece_12_chem', 'CH202BS', 'Engineering Chemistry', 'ECE 1-2', 0xFF10B981, 'science',
           'Electrochemistry, batteries, polymers, water treatment & smart materials.', [
         _unit('e12_ch_u1', 1, 'Batteries & Electronic Materials', 'Li-ion cells, conducting polymers & water hardness.',
-            'Conducting polymers (polyaniline, polypyrrole) power flexible sensors & OLED electronics.', diagram: 'ph_scale'),
+            'Conducting polymers (polyaniline, polypyrrole) power flexible sensors & OLED electronics.'),
       ]),
       _sub('ece_12_na', 'EC205ES', 'Network Analysis & Synthesis', 'ECE 1-2', 0xFFF59E0B, 'science',
           'RLC circuits, resonance, Laplace transforms, two-port Z/Y/ABCD parameters.', [
@@ -323,13 +315,12 @@ class JntuhSyllabusData {
           'BJT/MOSFET amplifiers, frequency response, feedback & oscillators.', [
         _unit('e21_ac_u1', 1, 'Feedback Amplifiers & Oscillators', 'Negative feedback stability, Barkhausen criterion & Wien/RC oscillators.',
             'Sustained sinusoidal oscillations require loop gain magnitude |Aβ| = 1 and total phase shift 0° or 360°.',
-            formula: 'A_f = A / (1 + Aβ)  |  |Aβ| = 1', diagram: 'wave'),
+            formula: 'A_f = A / (1 + Aβ)  |  |Aβ| = 1'),
       ]),
       _sub('ece_21_dsd', 'EC302PC', 'Digital System Design', 'ECE 2-1', 0xFFF59E0B, 'code',
           'K-Maps, MUX/Decoders, flip-flops, FSMs & Verilog HDL.', [
         _unit('e21_dsd_u1', 1, 'Combinational & Sequential FSMs', 'Mealy vs Moore machines, counters & Verilog modeling.',
-            'Mealy output depends on state + input; Moore output depends only on present state.',
-            diagram: 'stack_queue'),
+            'Mealy output depends on state + input; Moore output depends only on present state.', diagram: 'flip_flop_clock'),
       ]),
       _sub('ece_21_ss', 'EC303PC', 'Signals and Systems', 'ECE 2-1', 0xFF38BDF8, 'calculate',
           'LTI systems, convolution, Fourier, Laplace & Z-Transforms.', [
@@ -369,12 +360,12 @@ class JntuhSyllabusData {
           '8086 architecture, addressing modes, 8051 timers/interrupts & ARM basics.', [
         _unit('e31_mp_u1', 1, '8086 / 8051 Architecture & Interfacing', 'Memory segmentation, assembly, UART, timers & interrupts.',
             '8086 generates a 20-bit physical address using Segment × 16 + Offset to address 1 MB RAM.',
-            formula: 'Physical Addr = (Segment << 4) + Offset', diagram: 'array_memory'),
+            formula: 'Physical Addr = (Segment << 4) + Offset'),
       ]),
       _sub('ece_31_iot', 'EC502PC', 'IoT Architectures & Protocols', 'ECE 3-1', 0xFF10B981, 'web',
           'Sensors, MQTT, CoAP, HTTP, ESP32/Raspberry Pi & edge analytics.', [
         _unit('e31_iot_u1', 1, 'MQTT Publish-Subscribe', 'Lightweight low-power messaging over constrained networks.',
-            'MQTT uses a broker with topics so tiny sensors transmit minimal bytes efficiently.', diagram: 'concept_flow'),
+            'MQTT uses a broker with topics so tiny sensors transmit minimal bytes efficiently.'),
       ]),
       _sub('ece_31_cs', 'EC503PC', 'Control Systems', 'ECE 3-1', 0xFF38BDF8, 'calculate',
           'Transfer functions, Routh-Hurwitz, Root Locus, Bode & Nyquist stability.', [

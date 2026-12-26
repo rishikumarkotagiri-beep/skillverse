@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../models/skill_models.dart';
@@ -72,10 +73,12 @@ class LiveWikiArticle {
 /// - DuckDuckGo Instant Answer API
 /// - Free Dictionary API
 class LiveKnowledgeService {
-  static const _headers = {
-    'User-Agent': 'SkillverseApp/2.0 (https://github.com/rishikumarkotagiri-beep/skillverse)',
-    'Accept': 'application/json',
-  };
+  static Map<String, String> get _headers => kIsWeb
+      ? const {'Accept': 'application/json'}
+      : const {
+          'User-Agent': 'SkillverseApp/6.0 (https://github.com/rishikumarkotagiri-beep/skillverse)',
+          'Accept': 'application/json',
+        };
 
   static Future<List<LiveSearchHit>> searchTopics(String query, {int limit = 8}) async {
     final q = query.trim();
@@ -88,6 +91,7 @@ class LiveKnowledgeService {
         'srlimit': '$limit',
         'format': 'json',
         'utf8': '1',
+        'origin': '*',
       });
       final res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return [];
@@ -125,6 +129,7 @@ class LiveKnowledgeService {
         'redirects': '1',
         'format': 'json',
         'utf8': '1',
+        'origin': '*',
       });
 
       final responses = await Future.wait([

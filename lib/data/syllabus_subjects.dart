@@ -241,7 +241,7 @@ class SyllabusSubjectsData {
               ],
               formulaBox: 'Query → Retrieve Top-K Chunks → Grounded Prompt → Verified Answer',
               workedExample: 'An AI study tutor pulls the exact textbook paragraph first, then explains it simply with citations.',
-              diagramKey: 'concept_flow',
+              diagramKey: 'rag_pipeline',
               diagramCaption: 'RAG pipeline flow from question to retrieved evidence to grounded answer.',
               wikiLookupTitle: 'Retrieval-augmented generation',
             ),
