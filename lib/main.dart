@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'screens/app_shell.dart';
+import 'screens/auth_screen.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 
@@ -25,7 +26,11 @@ class SkillverseApp extends StatelessWidget {
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: appState.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-          home: AppShell(appState: appState),
+          home: appState.isLoading
+              ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+              : (appState.isLoggedIn
+                  ? AppShell(appState: appState)
+                  : AuthScreen(appState: appState)),
         );
       },
     );

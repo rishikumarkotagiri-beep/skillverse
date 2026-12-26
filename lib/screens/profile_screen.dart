@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../data/leetcode_bank.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/progress_ring.dart';
@@ -13,20 +14,12 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = appState;
-    final badges = [
-      _Badge('7-Day Streak', Icons.local_fire_department_rounded, AppColors.warning, s.streakDays >= 7),
-      _Badge('Code Solver', Icons.code_rounded, AppColors.accent, s.solvedProblems.isNotEmpty),
-      _Badge('Quiz Ace', Icons.workspace_premium_rounded, AppColors.success,
-          s.bestQuizScores.values.any((v) => v >= 80)),
-      _Badge('AI Explorer', Icons.auto_awesome_rounded, AppColors.primaryBright, s.customSkills.isNotEmpty),
-      _Badge('Project Builder', Icons.rocket_launch_rounded, const Color(0xFFEC4899),
-          s.completedProjects.isNotEmpty),
-      _Badge('Level 3+', Icons.bolt_rounded, AppColors.warning, s.level >= 3),
-    ];
+    final user = s.currentUser;
+    final lcTotal = LeetCodeBank.problems.length;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profile & Growth'),
+        title: const Text('My Account'),
         actions: [
           IconButton(
             tooltip: 'Settings',
@@ -40,7 +33,7 @@ class ProfileScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
         children: [
-          // Profile Card
+          // Logged-in User Account Card
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -55,7 +48,7 @@ class ProfileScreen extends StatelessWidget {
                       radius: 28,
                       backgroundColor: Colors.white.withValues(alpha: 0.22),
                       child: Text(
-                        s.userName.isNotEmpty ? s.userName[0].toUpperCase() : 'S',
+                        s.userName.isNotEmpty ? s.userName[0].toUpperCase() : 'U',
                         style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
                       ),
                     ),
@@ -64,28 +57,21 @@ class ProfileScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Text(s.userName,
+                              style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
                           Text(
-                            s.userName,
-                            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
-                          ),
-                          Text(
-                            '${s.learnerTrack} · ${s.careerGoal}',
+                            user?.email ?? 'Not signed in',
                             style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${s.selectedClass} · ${s.careerGoal}',
+                            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'LVL ${s.level}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                       ),
                     ),
                   ],
@@ -95,24 +81,49 @@ class ProfileScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     _HeroStat(value: '${s.xp}', label: 'XP'),
-                    _HeroStat(value: '${s.streakDays}d', label: 'Streak'),
-                    _HeroStat(value: '${s.completedLessons.length}', label: 'Lessons'),
-                    _HeroStat(value: '${s.solvedProblems.length}', label: 'Solved'),
+                    _HeroStat(value: '${s.completedTopics.length}', label: 'Topics'),
+                    _HeroStat(value: '${s.solvedLeetCode.length}/$lcTotal', label: 'LeetCode'),
+                    _HeroStat(value: '${s.submissions.length}', label: 'Subs'),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Quick Nav Tiles (Skill Tree, Certificate, Admin Console)
+          // LeetCode Breakdown
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  ProgressRing(
+                    progress: lcTotal == 0 ? 0 : s.solvedLeetCode.length / lcTotal,
+                    size: 56,
+                    strokeWidth: 5.5,
+                    color: AppColors.warning,
+                    child: Text('${s.solvedLeetCode.length}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      'Saved on your account:\nEasy: ${s.leetCodeEasySolved}  •  Medium: ${s.leetCodeMediumSolved}  •  Hard: ${s.leetCodeHardSolved}',
+                      style: TextStyle(fontSize: 12.5, height: 1.5, color: context.textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Menu Options
           Card(
             child: Column(
               children: [
                 ListTile(
                   leading: const Icon(Icons.account_tree_rounded, color: AppColors.accent),
                   title: const Text('Interactive Skill Tree', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Visual dependency map & mastery rings'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => SkillTreeScreen(appState: s)),
@@ -121,8 +132,7 @@ class ProfileScreen extends StatelessWidget {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_rounded, color: AppColors.warning),
-                  title: const Text('View Mastery Certificate', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('Career Readiness Score: ${s.careerReadinessScore}%'),
+                  title: const Text('View Progress Certificate', style: TextStyle(fontWeight: FontWeight.w700)),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _showCertificate(context, s),
                 ),
@@ -130,7 +140,6 @@ class ProfileScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.admin_panel_settings_rounded, color: AppColors.success),
                   title: const Text('Admin & Health Console', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Feature flags, metrics & diagnostics'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => AdminConsoleScreen(appState: s)),
@@ -139,83 +148,23 @@ class ProfileScreen extends StatelessWidget {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.tune_rounded, color: AppColors.primaryBright),
-                  title: const Text('Settings & Live AI Key', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Theme, daily goals, API key & export'),
+                  title: const Text('Settings & Data Export', style: TextStyle(fontWeight: FontWeight.w700)),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => SettingsScreen(appState: s)),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          Text('Achievements & Badges',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.textPrimary)),
-          const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            children: badges.map((b) {
-              return Opacity(
-                opacity: b.unlocked ? 1 : 0.42,
-                child: Card(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(b.icon, color: b.unlocked ? b.color : context.textMuted, size: 28),
-                      const SizedBox(height: 6),
-                      Text(
-                        b.label,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.logout_rounded, color: AppColors.danger),
+                  title: const Text('Sign Out / Switch Account',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.danger)),
+                  subtitle: const Text('Your progress stays safely saved for next sign-in'),
+                  onTap: () async {
+                    await s.signOut();
+                  },
                 ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 18),
-
-          Text('Career Readiness Breakdown',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.textPrimary)),
-          const SizedBox(height: 10),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  ProgressRing(
-                    progress: s.careerReadinessScore / 100,
-                    size: 74,
-                    strokeWidth: 7,
-                    color: AppColors.success,
-                    child: Text(
-                      '${s.careerReadinessScore}%',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(s.careerGoal, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Complete lessons, pass assessments, and solve CodeArena challenges to raise your verified readiness score.',
-                          style: TextStyle(fontSize: 12, color: context.textMuted, height: 1.35),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
         ],
@@ -232,53 +181,27 @@ class ProfileScreen extends StatelessWidget {
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(
-              colors: [Color(0xFF141830), Color(0xFF0E213B)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: AppColors.warning.withValues(alpha: 0.7), width: 2),
+            gradient: const LinearGradient(colors: [Color(0xFF141830), Color(0xFF0E213B)]),
+            border: Border.all(color: AppColors.warning, width: 2),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.workspace_premium_rounded, color: AppColors.warning, size: 48),
+              const Icon(Icons.workspace_premium_rounded, color: AppColors.warning, size: 46),
               const SizedBox(height: 8),
-              const Text(
-                'SKILLVERSE VERIFIED',
-                style: TextStyle(
-                  color: AppColors.warning,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.8,
-                ),
-              ),
+              const Text('SKILLVERSE CERTIFICATE',
+                  style: TextStyle(color: AppColors.warning, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
               const SizedBox(height: 10),
-              const Text(
-                'Certificate of Progress',
-                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 12),
+              Text(s.userName,
+                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
               Text(
-                s.userName,
-                style: const TextStyle(color: AppColors.accent, fontSize: 22, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Track: ${s.careerGoal}\nReadiness Score: ${s.careerReadinessScore}% · ${s.xp} XP · Level ${s.level}',
+                '${s.selectedClass}\nTopics Mastered: ${s.completedTopics.length} · LeetCode Solved: ${s.solvedLeetCode.length}\n${s.xp} XP · Level ${s.level}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.45),
+                style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5),
               ),
               const SizedBox(height: 14),
-              Text(
-                'ID: SV-${s.xp + 1024}-${s.level}026',
-                style: const TextStyle(fontFamily: 'monospace', color: Colors.white54, fontSize: 11),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Close'),
-              ),
+              FilledButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
             ],
           ),
         ),
@@ -296,17 +219,9 @@ class _HeroStat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+        Text(value, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
         Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
       ],
     );
   }
-}
-
-class _Badge {
-  final String label;
-  final IconData icon;
-  final Color color;
-  final bool unlocked;
-  const _Badge(this.label, this.icon, this.color, this.unlocked);
 }

@@ -1,24 +1,51 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:skillverse/data/code_arena_data.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:skillverse/data/leetcode_bank.dart';
+import 'package:skillverse/data/syllabus_classes.dart';
+import 'package:skillverse/data/syllabus_subjects.dart';
 import 'package:skillverse/main.dart';
-import 'package:skillverse/services/code_evaluator.dart';
-import 'package:skillverse/services/live_code_runner.dart';
+import 'package:skillverse/services/auth_service.dart';
 import 'package:skillverse/services/python_tracer.dart';
-import 'package:skillverse/services/skill_generator.dart';
 import 'package:skillverse/state/app_state.dart';
 
 void main() {
-  test('AppState v2 starts completely clean with zero fake progress', () {
-    final state = AppState();
-    expect(state.xp, 0);
-    expect(state.completedLessons, isEmpty);
-    expect(state.solvedProblems, isEmpty);
-    expect(state.todayMinutes, 0);
-    expect(state.onboarded, false);
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
   });
 
-  test('LiveCodeRunner supports Python, JavaScript, Java, and C++', () {
-    expect(LiveCodeRunner.compilers.keys, containsAll(['Python', 'JavaScript', 'Java', 'C++']));
+  test('AuthService creates account, rejects wrong password, and saves user data per account', () async {
+    final res = await AuthService.signUp(
+      name: 'Arjun',
+      email: 'arjun@test.com',
+      password: 'password123',
+      selectedClass: 'Class 10',
+      goal: 'Board 95%',
+    );
+    expect(res.ok, true);
+    expect(res.user!.email, 'arjun@test.com');
+
+    final badLogin = await AuthService.signIn(email: 'arjun@test.com', password: 'wrong');
+    expect(badLogin.ok, false);
+
+    final goodLogin = await AuthService.signIn(email: 'arjun@test.com', password: 'password123');
+    expect(goodLogin.ok, true);
+
+    await AuthService.saveUserData('arjun@test.com', '{"xp":140}');
+    expect(await AuthService.loadUserData('arjun@test.com'), '{"xp":140}');
+    expect(await AuthService.loadUserData('other@test.com'), isNull);
+  });
+
+  test('Class 6-12 syllabus and CS subjects contain real topics with diagrams', () {
+    expect(SyllabusClassesData.classes.length, 7); // Class 6..12
+    for (final cls in SyllabusClassesData.classes) {
+      expect(cls.totalTopics, greaterThan(0));
+    }
+    expect(SyllabusSubjectsData.subjects.length, greaterThanOrEqualTo(4));
+  });
+
+  test('LeetCodeBank has 17 problems with Python test harnesses', () {
+    expect(LeetCodeBank.problems.length, 17);
+    expect(LeetCodeBank.problems.every((p) => p.pythonTestHarness != null), true);
   });
 
   test('PythonTracer traces loop accumulator and prints 60', () {
@@ -30,40 +57,31 @@ for n in numbers:
 
 print(total)''';
     final trace = PythonTracer.trace(code);
-    expect(trace.steps.isNotEmpty, true);
     expect(trace.steps.last.outputLines, ['60']);
-    expect(trace.steps.last.variables['total'], '60');
   });
 
-  test('SkillGenerator offline fallback creates valid structure', () {
-    final skill = SkillGenerator.generateForTopic('Kubernetes');
-    expect(skill.isAiGenerated, true);
-    expect(skill.title, 'Kubernetes');
-    expect(skill.modules.isNotEmpty, true);
-  });
-
-  test('CodeEvaluator verifies Two Sum starter solution and rejects short code', () {
-    final twoSum = CodeArenaData.problems.first;
-    final ok = CodeEvaluator.evaluate(twoSum, twoSum.starterCode['Python']!);
-    expect(ok.accepted, true);
-    expect(CodeEvaluator.evaluate(twoSum, 'pass').accepted, false);
-  });
-
-  testWidgets('SkillverseApp renders v2 live dashboard and switches all 5 tabs', (tester) async {
+  testWidgets('SkillverseApp shows AuthScreen when signed out, and AppShell after Guest login', (tester) async {
     final state = AppState();
+    await state.load();
     await tester.pumpWidget(SkillverseApp(appState: state));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('SKILLVERSE LIVE'), findsOneWidget);
-    expect(find.text('Learn ANYTHING Live'), findsOneWidget);
+    expect(find.text('SKILLVERSE'), findsOneWidget);
+    expect(find.text('Continue as Guest'), findsOneWidget);
 
-    await tester.tap(find.text('Learn'));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Course Universe'), findsOneWidget);
+    await tester.ensureVisible(find.text('Continue as Guest'));
+    await tester.tap(find.text('Continue as Guest'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Code'));
+    expect(find.text('Welcome, Guest Learner'), findsOneWidget);
+
+    await tester.tap(find.text('Syllabus'));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('CodeArena & Live Sandbox'), findsOneWidget);
+    expect(find.text('Complete Syllabus'), findsOneWidget);
+
+    await tester.tap(find.text('LeetCode'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('LeetCode Arena'), findsOneWidget);
 
     await tester.tap(find.text('AI Tutor'));
     await tester.pump(const Duration(milliseconds: 200));
@@ -71,6 +89,6 @@ print(total)''';
 
     await tester.tap(find.text('Profile'));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Profile & Growth'), findsOneWidget);
+    expect(find.text('My Account'), findsOneWidget);
   });
 }

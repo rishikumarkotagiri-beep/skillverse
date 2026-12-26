@@ -18,6 +18,8 @@ IconData skillIconFor(String key) {
       return Icons.web_rounded;
     case 'science':
       return Icons.science_rounded;
+    case 'calculate':
+      return Icons.calculate_rounded;
     default:
       return Icons.school_rounded;
   }

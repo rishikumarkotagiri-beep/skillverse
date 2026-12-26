@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import '../state/app_state.dart';
 import 'ai_tutor_screen.dart';
-import 'code_hub_screen.dart';
 import 'home_dashboard_screen.dart';
-import 'learn_universe_screen.dart';
+import 'leetcode_hub_screen.dart';
 import 'profile_screen.dart';
+import 'syllabus_hub_screen.dart';
 
 class AppShell extends StatelessWidget {
   final AppState appState;
@@ -17,8 +17,8 @@ class AppShell extends StatelessWidget {
       builder: (ctx, _) {
         final screens = [
           HomeDashboardScreen(appState: appState),
-          LearnUniverseScreen(appState: appState),
-          CodeHubScreen(appState: appState),
+          SyllabusHubScreen(appState: appState),
+          LeetCodeHubScreen(appState: appState),
           AiTutorScreen(appState: appState),
           ProfileScreen(appState: appState),
         ];
@@ -38,14 +38,14 @@ class AppShell extends StatelessWidget {
                 label: 'Home',
               ),
               NavigationDestination(
-                icon: Icon(Icons.menu_book_outlined),
-                selectedIcon: Icon(Icons.menu_book_rounded),
-                label: 'Learn',
+                icon: Icon(Icons.school_outlined),
+                selectedIcon: Icon(Icons.school_rounded),
+                label: 'Syllabus',
               ),
               NavigationDestination(
                 icon: Icon(Icons.code_rounded),
                 selectedIcon: Icon(Icons.terminal_rounded),
-                label: 'Code',
+                label: 'LeetCode',
               ),
               NavigationDestination(
                 icon: Icon(Icons.smart_toy_outlined),

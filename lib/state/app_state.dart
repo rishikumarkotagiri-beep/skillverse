@@ -1,22 +1,23 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/code_arena_data.dart';
+import '../data/leetcode_bank.dart';
 import '../data/seed_catalog.dart';
+import '../data/syllabus_classes.dart';
 import '../models/skill_models.dart';
+import '../models/syllabus_models.dart';
+import '../services/auth_service.dart';
 import '../services/skill_generator.dart';
 import '../services/tutor_engine.dart';
 
 class AppState extends ChangeNotifier {
-  static const _storageKey = 'skillverse_state_v2';
-
-  bool _isDarkMode = true;
+  UserAccount? _currentUser;
   bool _isLoading = true;
-  bool _onboarded = false;
+  bool _isDarkMode = true;
   String _userName = 'Learner';
+  String _selectedClass = 'Class 10';
   String _learnerTrack = 'College & Career';
-  String _careerGoal = 'Software & AI Engineer';
+  String _careerGoal = 'Board Excellence & Coding';
   int _dailyGoalMinutes = 30;
   int _todayMinutes = 0;
   int _streakDays = 1;
@@ -27,13 +28,16 @@ class AppState extends ChangeNotifier {
   String _tutorContextSkillId = 'python';
   bool _tutorBusy = false;
   bool _buildingSkill = false;
+  String? _lastTopicTitle;
 
-  // Real activity minutes [Mon..Sun] — starts clean at zero!
   List<int> _weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
 
   final Set<String> _completedLessons = {};
+  final Set<String> _completedTopics = {};
   final Set<String> _bookmarkedLessons = {};
-  final Set<String> _solvedProblems = {};
+  final Set<String> _solvedProblems = {}; // Legacy CodeArena
+  final Set<String> _solvedLeetCode = {}; // v3 LeetCode bank IDs
+  final List<CodeSubmission> _submissions = [];
   final Set<String> _completedProjects = {};
   final Set<String> _completedDailyTasks = {};
   final Map<String, int> _bestQuizScores = {};
@@ -42,12 +46,12 @@ class AppState extends ChangeNotifier {
   final List<SkillWorkspaceData> _customSkills = [];
   final List<ChatMessage> _chatMessages = [];
   final Map<String, bool> _featureFlags = {
-    'Live Wikipedia Curriculum': true,
-    'Live Dev.to Tutorials': true,
-    'Live Code Sandbox (Wandbox)': true,
+    'Class 6–12 Full Syllabus': true,
+    'Vector Concept Diagrams': true,
+    'LeetCode Cloud Sandbox (Wandbox)': true,
+    'Free AI Tutor (No API Key)': true,
+    'Multi-Account Saved Data': true,
     'Live Trivia Quizzes': true,
-    'Visual Code Explainer': true,
-    'Free AI Tutor (No Key)': true,
   };
 
   int _currentTabIndex = 0;
@@ -55,25 +59,25 @@ class AppState extends ChangeNotifier {
   static const List<DailyTaskItem> dailyTasks = [
     DailyTaskItem(
       id: 'dt_1',
-      title: 'Read 1 lesson or live Dev.to tutorial',
-      subtitle: '10–15 min · +40 XP',
+      title: 'Read 1 Syllabus Topic with Diagram',
+      subtitle: 'Theory + visuals · +40 XP',
       xp: 40,
       minutes: 15,
       targetTab: 'learn',
     ),
     DailyTaskItem(
       id: 'dt_2',
-      title: 'Run real code in CodeArena Playground',
-      subtitle: 'Python / JS / Java / C++ · +50 XP',
+      title: 'Solve 1 LeetCode Problem',
+      subtitle: 'Real Wandbox tests · +50 XP',
       xp: 50,
-      minutes: 15,
+      minutes: 20,
       targetTab: 'code',
     ),
     DailyTaskItem(
       id: 'dt_3',
-      title: 'Ask the AI Tutor any real doubt',
-      subtitle: 'No API key required · +30 XP',
-      xp: 30,
+      title: 'Ask AI Tutor a Doubt',
+      subtitle: 'Free & live · +25 XP',
+      xp: 25,
       minutes: 10,
       targetTab: 'tutor',
     ),
@@ -86,22 +90,25 @@ class AppState extends ChangeNotifier {
   void _seedWelcomeChat() {
     if (_chatMessages.isNotEmpty) return;
     _chatMessages.add(ChatMessage(
-      id: 'welcome_v2',
+      id: 'welcome_v3',
       isUser: false,
       skillContext: 'Any Subject',
       modeTag: 'Live AI · No Key Needed',
       timestamp: DateTime.now(),
       content:
-          'Ask me **literally anything** — coding, Python, DSA, SQL, Physics, History, Math, interviews, or errors.\n\n'
-          'I use **live AI & real web knowledge** (Wikipedia, Stack Overflow, DuckDuckGo & Dictionary) directly out of the box — **no API key needed!**',
+          'Ask me **any doubt** from Class 6–12 Maths, Physics, Chemistry, Biology, or LeetCode / Python / SQL / DSA.\n\n'
+          'I answer live using **Pollinations AI + Wikipedia + Stack Overflow + DuckDuckGo** — no API key needed!',
     ));
   }
 
   // Getters
+  UserAccount? get currentUser => _currentUser;
+  bool get isLoggedIn => _currentUser != null;
   bool get isDarkMode => _isDarkMode;
   bool get isLoading => _isLoading;
-  bool get onboarded => _onboarded;
-  String get userName => _userName;
+  String get userName => _currentUser?.name ?? _userName;
+  String get userEmail => _currentUser?.email ?? '';
+  String get selectedClass => _selectedClass;
   String get learnerTrack => _learnerTrack;
   String get careerGoal => _careerGoal;
   int get dailyGoalMinutes => _dailyGoalMinutes;
@@ -117,11 +124,16 @@ class AppState extends ChangeNotifier {
   String get tutorContextSkillId => _tutorContextSkillId;
   bool get tutorBusy => _tutorBusy;
   bool get buildingSkill => _buildingSkill;
+  String? get lastTopicTitle => _lastTopicTitle;
   int get currentTabIndex => _currentTabIndex;
+
   List<int> get weeklyMinutes => List.unmodifiable(_weeklyMinutes);
   Set<String> get completedLessons => Set.unmodifiable(_completedLessons);
+  Set<String> get completedTopics => Set.unmodifiable(_completedTopics);
   Set<String> get bookmarkedLessons => Set.unmodifiable(_bookmarkedLessons);
   Set<String> get solvedProblems => Set.unmodifiable(_solvedProblems);
+  Set<String> get solvedLeetCode => Set.unmodifiable(_solvedLeetCode);
+  List<CodeSubmission> get submissions => List.unmodifiable(_submissions);
   Set<String> get completedProjects => Set.unmodifiable(_completedProjects);
   Set<String> get completedDailyTasks => Set.unmodifiable(_completedDailyTasks);
   Map<String, int> get bestQuizScores => Map.unmodifiable(_bestQuizScores);
@@ -136,41 +148,63 @@ class AppState extends ChangeNotifier {
 
   List<SkillWorkspaceData> get customSkills => List.unmodifiable(_customSkills);
 
-  SkillWorkspaceData getSkill(String id) {
-    return allSkills.firstWhere(
-      (s) => s.id == id,
-      orElse: () => SeedCatalog.skills.first,
-    );
-  }
+  SkillWorkspaceData getSkill(String id) =>
+      allSkills.firstWhere((s) => s.id == id, orElse: () => SeedCatalog.skills.first);
 
   SkillWorkspaceData get activeSkill => getSkill(_activeSkillId);
   SkillWorkspaceData get tutorContextSkill => getSkill(_tutorContextSkillId);
 
-  int get totalLessonsCount =>
-      allSkills.fold(0, (sum, s) => sum + s.totalLessons);
+  int get totalLessonsCount => allSkills.fold(0, (sum, s) => sum + s.totalLessons);
 
-  double get overallCompletion {
-    final total = totalLessonsCount;
+  int get leetCodeEasySolved => LeetCodeBank.problems
+      .where((p) => p.difficulty == 'Easy' && _solvedLeetCode.contains(p.id))
+      .length;
+  int get leetCodeMediumSolved => LeetCodeBank.problems
+      .where((p) => p.difficulty == 'Medium' && _solvedLeetCode.contains(p.id))
+      .length;
+  int get leetCodeHardSolved => LeetCodeBank.problems
+      .where((p) => p.difficulty == 'Hard' && _solvedLeetCode.contains(p.id))
+      .length;
+
+  int get totalSyllabusTopics =>
+      SyllabusClassesData.classes.fold(0, (sum, c) => sum + c.totalTopics);
+
+  double classProgress(SyllabusClass cls) {
+    final total = cls.totalTopics;
     if (total == 0) return 0;
-    return (_completedLessons.length / total).clamp(0.0, 1.0);
+    final done = cls.subjects
+        .expand((s) => s.chapters)
+        .expand((ch) => ch.topics)
+        .where((t) => _completedTopics.contains(t.id))
+        .length;
+    return (done / total).clamp(0.0, 1.0);
   }
+
+  double subjectProgress(SyllabusSubject sub) {
+    final total = sub.totalTopics;
+    if (total == 0) return 0;
+    final done = sub.chapters
+        .expand((ch) => ch.topics)
+        .where((t) => _completedTopics.contains(t.id))
+        .length;
+    return (done / total).clamp(0.0, 1.0);
+  }
+
+  int subjectCompletedTopics(SyllabusSubject sub) => sub.chapters
+      .expand((ch) => ch.topics)
+      .where((t) => _completedTopics.contains(t.id))
+      .length;
 
   double skillCompletion(String skillId) {
     final skill = getSkill(skillId);
     final total = skill.totalLessons;
     if (total == 0) return 0;
-    final done = skill.allLessons
-        .where((l) => _completedLessons.contains(l.id))
-        .length;
+    final done = skill.allLessons.where((l) => _completedLessons.contains(l.id)).length;
     return (done / total).clamp(0.0, 1.0);
   }
 
-  int skillCompletedLessons(String skillId) {
-    final skill = getSkill(skillId);
-    return skill.allLessons
-        .where((l) => _completedLessons.contains(l.id))
-        .length;
-  }
+  int skillCompletedLessons(String skillId) =>
+      getSkill(skillId).allLessons.where((l) => _completedLessons.contains(l.id)).length;
 
   int skillMasteryPercent(String skillId) {
     final lessonPct = (skillCompletion(skillId) * 60).round();
@@ -179,85 +213,128 @@ class AppState extends ChangeNotifier {
   }
 
   int get careerReadinessScore {
-    final lessonScore = (overallCompletion * 45).round();
-    final codeScore =
-        ((_solvedProblems.length / CodeArenaData.problems.length) * 35).round();
+    final totalT = totalSyllabusTopics;
+    final topicScore = totalT == 0 ? 0 : ((_completedTopics.length / totalT) * 40).round();
+    final lcScore = ((_solvedLeetCode.length / LeetCodeBank.problems.length) * 40).round();
     final quizAvg = _bestQuizScores.isEmpty
         ? 0
-        : _bestQuizScores.values.reduce((a, b) => a + b) /
-            _bestQuizScores.length;
+        : _bestQuizScores.values.reduce((a, b) => a + b) / _bestQuizScores.length;
     final quizScore = (quizAvg * 0.2).round();
-    return (lessonScore + codeScore + quizScore).clamp(0, 100);
+    return (topicScore + lcScore + quizScore).clamp(0, 100);
   }
 
+  // Auth lifecycle
   Future<void> load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storageKey);
-      if (raw != null && raw.isNotEmpty) {
-        final m = jsonDecode(raw) as Map<String, dynamic>;
-        _isDarkMode = (m['isDarkMode'] as bool?) ?? true;
-        _onboarded = (m['onboarded'] as bool?) ?? false;
-        _userName = (m['userName'] as String?) ?? 'Learner';
-        _learnerTrack = (m['learnerTrack'] as String?) ?? 'College & Career';
-        _careerGoal = (m['careerGoal'] as String?) ?? 'Software & AI Engineer';
-        _dailyGoalMinutes = (m['dailyGoalMinutes'] as int?) ?? 30;
-        _todayMinutes = (m['todayMinutes'] as int?) ?? 0;
-        _streakDays = (m['streakDays'] as int?) ?? 1;
-        _xp = (m['xp'] as int?) ?? 0;
-        _apiProvider = (m['apiProvider'] as String?) ?? 'gemini';
-        _apiKey = (m['apiKey'] as String?) ?? '';
-        _activeSkillId = (m['activeSkillId'] as String?) ?? 'python';
-        _tutorContextSkillId = (m['tutorContextSkillId'] as String?) ?? 'python';
-
-        if (m['weeklyMinutes'] is List) {
-          _weeklyMinutes = (m['weeklyMinutes'] as List)
-              .map((e) => (e as num).toInt())
-              .toList();
-        }
-        _replaceSet(_completedLessons, m['completedLessons']);
-        _replaceSet(_bookmarkedLessons, m['bookmarkedLessons']);
-        _replaceSet(_solvedProblems, m['solvedProblems']);
-        _replaceSet(_completedProjects, m['completedProjects']);
-        _replaceSet(_completedDailyTasks, m['completedDailyTasks']);
-        _replaceSet(_weakTopics, m['weakTopics']);
-
-        if (m['bestQuizScores'] is Map) {
-          _bestQuizScores
-            ..clear()
-            ..addAll((m['bestQuizScores'] as Map)
-                .map((k, v) => MapEntry(k.toString(), (v as num).toInt())));
-        }
-        if (m['flashcardMastery'] is Map) {
-          _flashcardMastery
-            ..clear()
-            ..addAll((m['flashcardMastery'] as Map)
-                .map((k, v) => MapEntry(k.toString(), (v as num).toInt())));
-        }
-        if (m['featureFlags'] is Map) {
-          (m['featureFlags'] as Map).forEach((k, v) {
-            _featureFlags[k.toString()] = v == true;
-          });
-        }
-        if (m['customSkills'] is List) {
-          _customSkills
-            ..clear()
-            ..addAll((m['customSkills'] as List)
-                .map((e) => SkillWorkspaceData.fromJson(e as Map<String, dynamic>)));
-        }
-        if (m['chatMessages'] is List && (m['chatMessages'] as List).isNotEmpty) {
-          _chatMessages
-            ..clear()
-            ..addAll((m['chatMessages'] as List)
-                .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>)));
-        }
+      final active = await AuthService.getActiveUser();
+      if (active != null) {
+        await attachUser(active);
       }
-    } catch (_) {
-      // Keep clean default state
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> attachUser(UserAccount user) async {
+    _currentUser = user;
+    _userName = user.name;
+    _selectedClass = user.selectedClass;
+    _careerGoal = user.goal;
+    _resetInMemoryProgress();
+
+    final raw = await AuthService.loadUserData(user.email);
+    if (raw != null && raw.isNotEmpty) {
+      _hydrateFromJson(raw);
+    }
+    _currentTabIndex = 0;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> signOut() async {
+    await _save();
+    await AuthService.signOut();
+    _currentUser = null;
+    _resetInMemoryProgress();
+    _currentTabIndex = 0;
+    notifyListeners();
+  }
+
+  void _resetInMemoryProgress() {
+    _xp = 0;
+    _todayMinutes = 0;
+    _streakDays = 1;
+    _weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+    _lastTopicTitle = null;
+    _completedLessons.clear();
+    _completedTopics.clear();
+    _bookmarkedLessons.clear();
+    _solvedProblems.clear();
+    _solvedLeetCode.clear();
+    _submissions.clear();
+    _completedProjects.clear();
+    _completedDailyTasks.clear();
+    _bestQuizScores.clear();
+    _weakTopics.clear();
+    _flashcardMastery.clear();
+    _customSkills.clear();
+    _chatMessages.clear();
+    _seedWelcomeChat();
+  }
+
+  void _hydrateFromJson(String raw) {
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      _isDarkMode = (m['isDarkMode'] as bool?) ?? true;
+      _selectedClass = (m['selectedClass'] as String?) ?? _selectedClass;
+      _learnerTrack = (m['learnerTrack'] as String?) ?? _learnerTrack;
+      _careerGoal = (m['careerGoal'] as String?) ?? _careerGoal;
+      _dailyGoalMinutes = (m['dailyGoalMinutes'] as int?) ?? 30;
+      _todayMinutes = (m['todayMinutes'] as int?) ?? 0;
+      _streakDays = (m['streakDays'] as int?) ?? 1;
+      _xp = (m['xp'] as int?) ?? 0;
+      _apiProvider = (m['apiProvider'] as String?) ?? 'gemini';
+      _apiKey = (m['apiKey'] as String?) ?? '';
+      _lastTopicTitle = m['lastTopicTitle'] as String?;
+
+      if (m['weeklyMinutes'] is List) {
+        _weeklyMinutes = (m['weeklyMinutes'] as List).map((e) => (e as num).toInt()).toList();
+      }
+      _replaceSet(_completedLessons, m['completedLessons']);
+      _replaceSet(_completedTopics, m['completedTopics']);
+      _replaceSet(_bookmarkedLessons, m['bookmarkedLessons']);
+      _replaceSet(_solvedProblems, m['solvedProblems']);
+      _replaceSet(_solvedLeetCode, m['solvedLeetCode']);
+      _replaceSet(_completedProjects, m['completedProjects']);
+      _replaceSet(_completedDailyTasks, m['completedDailyTasks']);
+      _replaceSet(_weakTopics, m['weakTopics']);
+
+      if (m['submissions'] is List) {
+        _submissions
+          ..clear()
+          ..addAll((m['submissions'] as List)
+              .map((e) => CodeSubmission.fromJson(e as Map<String, dynamic>)));
+      }
+      if (m['bestQuizScores'] is Map) {
+        _bestQuizScores
+          ..clear()
+          ..addAll((m['bestQuizScores'] as Map)
+              .map((k, v) => MapEntry(k.toString(), (v as num).toInt())));
+      }
+      if (m['customSkills'] is List) {
+        _customSkills
+          ..clear()
+          ..addAll((m['customSkills'] as List)
+              .map((e) => SkillWorkspaceData.fromJson(e as Map<String, dynamic>)));
+      }
+      if (m['chatMessages'] is List && (m['chatMessages'] as List).isNotEmpty) {
+        _chatMessages
+          ..clear()
+          ..addAll((m['chatMessages'] as List)
+              .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>)));
+      }
+    } catch (_) {}
   }
 
   void _replaceSet(Set<String> target, dynamic raw) {
@@ -269,19 +346,17 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _save() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_storageKey, exportJson());
-    } catch (_) {
-      // Ignore storage errors in tests
-    }
+    final user = _currentUser;
+    if (user == null) return;
+    await AuthService.saveUserData(user.email, exportJson());
   }
 
   String exportJson() {
     return jsonEncode({
+      'userEmail': _currentUser?.email,
+      'userName': userName,
       'isDarkMode': _isDarkMode,
-      'onboarded': _onboarded,
-      'userName': _userName,
+      'selectedClass': _selectedClass,
       'learnerTrack': _learnerTrack,
       'careerGoal': _careerGoal,
       'dailyGoalMinutes': _dailyGoalMinutes,
@@ -290,46 +365,85 @@ class AppState extends ChangeNotifier {
       'xp': _xp,
       'apiProvider': _apiProvider,
       'apiKey': _apiKey,
-      'activeSkillId': _activeSkillId,
-      'tutorContextSkillId': _tutorContextSkillId,
+      'lastTopicTitle': _lastTopicTitle,
       'weeklyMinutes': _weeklyMinutes,
       'completedLessons': _completedLessons.toList(),
+      'completedTopics': _completedTopics.toList(),
       'bookmarkedLessons': _bookmarkedLessons.toList(),
       'solvedProblems': _solvedProblems.toList(),
+      'solvedLeetCode': _solvedLeetCode.toList(),
+      'submissions': _submissions.take(60).map((e) => e.toJson()).toList(),
       'completedProjects': _completedProjects.toList(),
       'completedDailyTasks': _completedDailyTasks.toList(),
       'weakTopics': _weakTopics.toList(),
       'bestQuizScores': _bestQuizScores,
-      'flashcardMastery': _flashcardMastery,
-      'featureFlags': _featureFlags,
       'customSkills': _customSkills.map((s) => s.toJson()).toList(),
       'chatMessages': _chatMessages.take(40).map((m) => m.toJson()).toList(),
     });
   }
 
+  // Mutations
   void setTab(int index) {
     if (_currentTabIndex == index) return;
     _currentTabIndex = index;
     notifyListeners();
   }
 
-  void completeOnboarding({
-    required String name,
-    required String goal,
-    required String track,
-  }) {
-    _onboarded = true;
-    if (name.trim().isNotEmpty) _userName = name.trim();
-    if (goal.trim().isNotEmpty) _careerGoal = goal.trim();
-    _learnerTrack = track;
+  void setSelectedClass(String cls) {
+    _selectedClass = cls;
+    if (_currentUser != null) {
+      final updated = UserAccount(
+        email: _currentUser!.email,
+        name: _currentUser!.name,
+        selectedClass: cls,
+        goal: _currentUser!.goal,
+        passwordHash: _currentUser!.passwordHash,
+        salt: _currentUser!.salt,
+        isGuest: _currentUser!.isGuest,
+        createdAt: _currentUser!.createdAt,
+      );
+      _currentUser = updated;
+      AuthService.updateAccountMeta(updated);
+    }
     notifyListeners();
     _save();
   }
 
-  void dismissOnboarding() {
-    _onboarded = true;
+  void toggleTopicCompleted(SyllabusTopic topic) {
+    _lastTopicTitle = topic.title;
+    if (_completedTopics.contains(topic.id)) {
+      _completedTopics.remove(topic.id);
+    } else {
+      _completedTopics.add(topic.id);
+      _xp += 40;
+      _todayMinutes += topic.minutes;
+      _weeklyMinutes[_weeklyMinutes.length - 1] += topic.minutes;
+    }
     notifyListeners();
     _save();
+  }
+
+  void recordLeetCodeSubmission(CodeSubmission sub, int xpReward) {
+    _submissions.insert(0, sub);
+    if (sub.accepted && !_solvedLeetCode.contains(sub.problemId)) {
+      _solvedLeetCode.add(sub.problemId);
+      _xp += xpReward;
+      _todayMinutes += 15;
+      _weeklyMinutes[_weeklyMinutes.length - 1] += 15;
+    }
+    notifyListeners();
+    _save();
+  }
+
+  void markProblemSolved(CodingProblem problem) {
+    if (!_solvedProblems.contains(problem.id)) {
+      _solvedProblems.add(problem.id);
+      _xp += problem.xpReward;
+      _todayMinutes += 15;
+      _weeklyMinutes[_weeklyMinutes.length - 1] += 15;
+      notifyListeners();
+      _save();
+    }
   }
 
   void toggleTheme() {
@@ -344,15 +458,23 @@ class AppState extends ChangeNotifier {
     String? careerGoal,
     int? dailyGoalMinutes,
   }) {
-    if (userName != null && userName.trim().isNotEmpty) {
-      _userName = userName.trim();
-    }
+    if (userName != null && userName.trim().isNotEmpty) _userName = userName.trim();
     if (learnerTrack != null) _learnerTrack = learnerTrack;
-    if (careerGoal != null && careerGoal.trim().isNotEmpty) {
-      _careerGoal = careerGoal.trim();
-    }
-    if (dailyGoalMinutes != null) {
-      _dailyGoalMinutes = dailyGoalMinutes.clamp(15, 180);
+    if (careerGoal != null && careerGoal.trim().isNotEmpty) _careerGoal = careerGoal.trim();
+    if (dailyGoalMinutes != null) _dailyGoalMinutes = dailyGoalMinutes.clamp(15, 180);
+    if (_currentUser != null) {
+      final updated = UserAccount(
+        email: _currentUser!.email,
+        name: _userName,
+        selectedClass: _selectedClass,
+        goal: _careerGoal,
+        passwordHash: _currentUser!.passwordHash,
+        salt: _currentUser!.salt,
+        isGuest: _currentUser!.isGuest,
+        createdAt: _currentUser!.createdAt,
+      );
+      _currentUser = updated;
+      AuthService.updateAccountMeta(updated);
     }
     notifyListeners();
     _save();
@@ -383,22 +505,8 @@ class AppState extends ChangeNotifier {
     _save();
   }
 
-  /// Dynamically builds a REAL workspace from live Wikipedia + Dev.to content!
   Future<SkillWorkspaceData> buildLiveSkillWorkspace(String query) async {
     final trimmed = query.trim();
-    final lower = trimmed.toLowerCase();
-
-    // Check if user already generated this exact live topic
-    for (final s in _customSkills) {
-      if (s.title.toLowerCase() == lower ||
-          s.id == 'live_${lower.replaceAll(RegExp(r'[^a-z0-9]+'), '_')}') {
-        _activeSkillId = s.id;
-        notifyListeners();
-        _save();
-        return s;
-      }
-    }
-
     _buildingSkill = true;
     notifyListeners();
     try {
@@ -419,22 +527,7 @@ class AppState extends ChangeNotifier {
   }
 
   SkillWorkspaceData findOrGenerateSkill(String query) {
-    final trimmed = query.trim();
-    final lower = trimmed.toLowerCase();
-    for (final s in allSkills) {
-      if (s.title.toLowerCase().contains(lower) ||
-          s.id.toLowerCase() == lower ||
-          (lower == 'dsa' && s.id == 'dsa') ||
-          (lower == 'ml' && s.id == 'ai_ml') ||
-          (lower == 'react' && s.id == 'java_js') ||
-          (lower == 'js' && s.id == 'java_js')) {
-        _activeSkillId = s.id;
-        notifyListeners();
-        _save();
-        return s;
-      }
-    }
-    final generated = SkillGenerator.generateForTopic(trimmed);
+    final generated = SkillGenerator.generateForTopic(query.trim());
     _customSkills.insert(0, generated);
     _activeSkillId = generated.id;
     notifyListeners();
@@ -472,7 +565,6 @@ class AppState extends ChangeNotifier {
     } else {
       _completedProjects.add(projectId);
       _xp += 120;
-      _todayMinutes += 30;
     }
     notifyListeners();
     _save();
@@ -498,15 +590,9 @@ class AppState extends ChangeNotifier {
     required List<String> masteredTopics,
   }) {
     final prev = _bestQuizScores[skillId] ?? 0;
-    if (scorePercent > prev) {
-      _bestQuizScores[skillId] = scorePercent;
-    }
-    for (final t in missedTopics) {
-      _weakTopics.add(t);
-    }
-    for (final t in masteredTopics) {
-      _weakTopics.remove(t);
-    }
+    if (scorePercent > prev) _bestQuizScores[skillId] = scorePercent;
+    _weakTopics.addAll(missedTopics);
+    _weakTopics.removeAll(masteredTopics);
     _xp += 40 + (scorePercent ~/ 2);
     _todayMinutes += 10;
     _weeklyMinutes[_weeklyMinutes.length - 1] += 10;
@@ -529,24 +615,12 @@ class AppState extends ChangeNotifier {
     _save();
   }
 
-  void markProblemSolved(CodingProblem problem) {
-    if (!_solvedProblems.contains(problem.id)) {
-      _solvedProblems.add(problem.id);
-      _xp += problem.xpReward;
-      _todayMinutes += 15;
-      _weeklyMinutes[_weeklyMinutes.length - 1] += 15;
-      notifyListeners();
-      _save();
-    }
-  }
-
   Future<void> sendTutorMessage(String text, {String mode = 'Explain Simply'}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || _tutorBusy) return;
-
-    final contextSkill = tutorContextSkill;
+    final ctxSkill = tutorContextSkill;
     final history = _chatMessages
-        .where((m) => m.id != 'welcome_v2')
+        .where((m) => m.id != 'welcome_v3')
         .toList()
         .reversed
         .take(6)
@@ -560,7 +634,7 @@ class AppState extends ChangeNotifier {
       isUser: true,
       content: trimmed,
       modeTag: mode,
-      skillContext: contextSkill.title,
+      skillContext: ctxSkill.title,
       timestamp: DateTime.now(),
     ));
     _tutorBusy = true;
@@ -569,7 +643,7 @@ class AppState extends ChangeNotifier {
     final reply = await TutorEngine.reply(
       prompt: trimmed,
       mode: mode,
-      skillTitle: contextSkill.title,
+      skillTitle: _selectedClass,
       weakTopics: _weakTopics.toList(),
       xp: _xp,
       streakDays: _streakDays,
@@ -583,7 +657,7 @@ class AppState extends ChangeNotifier {
       isUser: false,
       content: reply.text,
       modeTag: reply.sourceLabel,
-      skillContext: contextSkill.title,
+      skillContext: ctxSkill.title,
       referenceLinks: reply.referenceLinks,
       timestamp: DateTime.now(),
     ));
@@ -603,20 +677,8 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> resetAllProgress() async {
-    _xp = 0;
-    _todayMinutes = 0;
-    _streakDays = 1;
-    _weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
-    _completedLessons.clear();
-    _bookmarkedLessons.clear();
-    _solvedProblems.clear();
-    _completedProjects.clear();
-    _completedDailyTasks.clear();
-    _bestQuizScores.clear();
-    _weakTopics.clear();
-    _flashcardMastery.clear();
-    _customSkills.clear();
-    clearChat();
+    _resetInMemoryProgress();
+    notifyListeners();
     await _save();
   }
 }
