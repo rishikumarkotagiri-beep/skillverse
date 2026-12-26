@@ -29,8 +29,10 @@ class _AuthScreenState extends State<AuthScreen> {
     'Class 8',
     'Class 9',
     'Class 10',
-    'Class 11',
-    'Class 12',
+    'Class 11 (Inter 1st)',
+    'Class 12 (Inter 2nd)',
+    'B.Tech CSE (JNTUH)',
+    'B.Tech ECE (JNTUH)',
     'College / Career',
   ];
 
