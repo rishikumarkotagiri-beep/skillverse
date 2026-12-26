@@ -9,69 +9,70 @@ import '../services/skill_generator.dart';
 import '../services/tutor_engine.dart';
 
 class AppState extends ChangeNotifier {
-  static const _storageKey = 'skillverse_state_v1';
+  static const _storageKey = 'skillverse_state_v2';
 
   bool _isDarkMode = true;
   bool _isLoading = true;
-  String _userName = 'Rishi';
+  bool _onboarded = false;
+  String _userName = 'Learner';
   String _learnerTrack = 'College & Career';
-  String _careerGoal = 'AI & Full-Stack Engineer';
-  int _dailyGoalMinutes = 45;
-  int _todayMinutes = 25;
-  int _streakDays = 7;
-  int _xp = 420;
+  String _careerGoal = 'Software & AI Engineer';
+  int _dailyGoalMinutes = 30;
+  int _todayMinutes = 0;
+  int _streakDays = 1;
+  int _xp = 0;
   String _apiProvider = 'gemini';
   String _apiKey = '';
   String _activeSkillId = 'python';
   String _tutorContextSkillId = 'python';
   bool _tutorBusy = false;
+  bool _buildingSkill = false;
 
-  // Weekly activity minutes [Mon..Sun]
-  List<int> _weeklyMinutes = [32, 48, 25, 55, 40, 35, 25];
+  // Real activity minutes [Mon..Sun] — starts clean at zero!
+  List<int> _weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
 
-  final Set<String> _completedLessons = {'py_l1', 'py_l2', 'sql_l1'};
-  final Set<String> _bookmarkedLessons = {'py_l3'};
-  final Set<String> _solvedProblems = {'binary_search_p'};
+  final Set<String> _completedLessons = {};
+  final Set<String> _bookmarkedLessons = {};
+  final Set<String> _solvedProblems = {};
   final Set<String> _completedProjects = {};
-  final Set<String> _completedDailyTasks = {'dt_1'};
-  final Map<String, int> _bestQuizScores = {'python': 84, 'sql': 100};
-  final Set<String> _weakTopics = {'Data Types'};
+  final Set<String> _completedDailyTasks = {};
+  final Map<String, int> _bestQuizScores = {};
+  final Set<String> _weakTopics = {};
   final Map<String, int> _flashcardMastery = {};
   final List<SkillWorkspaceData> _customSkills = [];
   final List<ChatMessage> _chatMessages = [];
   final Map<String, bool> _featureFlags = {
+    'Live Wikipedia Curriculum': true,
+    'Live Dev.to Tutorials': true,
+    'Live Code Sandbox (Wandbox)': true,
+    'Live Trivia Quizzes': true,
     'Visual Code Explainer': true,
-    'Adaptive Quizzes': true,
-    'Mock Interview Room': true,
-    'Spaced Repetition': true,
-    'AI Skill Generator': true,
-    '3D Concept Explorer (Beta)': false,
+    'Free AI Tutor (No Key)': true,
   };
 
-  // Navigation callback index
   int _currentTabIndex = 0;
 
   static const List<DailyTaskItem> dailyTasks = [
     DailyTaskItem(
       id: 'dt_1',
-      title: 'Review 1 Python or SQL lesson',
-      subtitle: '15 min · +40 XP',
+      title: 'Read 1 lesson or live Dev.to tutorial',
+      subtitle: '10–15 min · +40 XP',
       xp: 40,
       minutes: 15,
       targetTab: 'learn',
     ),
     DailyTaskItem(
       id: 'dt_2',
-      title: 'Solve the Daily CodeArena challenge',
-      subtitle: 'Two Sum · +50 XP',
+      title: 'Run real code in CodeArena Playground',
+      subtitle: 'Python / JS / Java / C++ · +50 XP',
       xp: 50,
       minutes: 15,
       targetTab: 'code',
     ),
     DailyTaskItem(
       id: 'dt_3',
-      title: 'Ask AI Tutor to test your weak area',
-      subtitle: 'Active recall · +30 XP',
+      title: 'Ask the AI Tutor any real doubt',
+      subtitle: 'No API key required · +30 XP',
       xp: 30,
       minutes: 10,
       targetTab: 'tutor',
@@ -85,24 +86,21 @@ class AppState extends ChangeNotifier {
   void _seedWelcomeChat() {
     if (_chatMessages.isNotEmpty) return;
     _chatMessages.add(ChatMessage(
-      id: 'welcome_1',
+      id: 'welcome_v2',
       isUser: false,
-      skillContext: 'Python Programming',
-      modeTag: 'Welcome',
+      skillContext: 'Any Subject',
+      modeTag: 'Live AI · No Key Needed',
       timestamp: DateTime.now(),
       content:
-          'Welcome back to **SKILLVERSE**, **$_userName**! 👋\n\n'
-          'I’m your **AI Personal Tutor**. I remember your completed lessons, quiz scores, and weak topics so I can teach step-by-step instead of just dumping answers.\n\n'
-          'Try asking:\n'
-          '• *"Explain Newton’s third law simply"*\n'
-          '• *"Walk me through Two Sum with a hash map"*\n'
-          '• *"Quiz me on my weak areas"*',
+          'Ask me **literally anything** — coding, Python, DSA, SQL, Physics, History, Math, interviews, or errors.\n\n'
+          'I use **live AI & real web knowledge** (Wikipedia, Stack Overflow, DuckDuckGo & Dictionary) directly out of the box — **no API key needed!**',
     ));
   }
 
   // Getters
   bool get isDarkMode => _isDarkMode;
   bool get isLoading => _isLoading;
+  bool get onboarded => _onboarded;
   String get userName => _userName;
   String get learnerTrack => _learnerTrack;
   String get careerGoal => _careerGoal;
@@ -118,6 +116,7 @@ class AppState extends ChangeNotifier {
   String get activeSkillId => _activeSkillId;
   String get tutorContextSkillId => _tutorContextSkillId;
   bool get tutorBusy => _tutorBusy;
+  bool get buildingSkill => _buildingSkill;
   int get currentTabIndex => _currentTabIndex;
   List<int> get weeklyMinutes => List.unmodifiable(_weeklyMinutes);
   Set<String> get completedLessons => Set.unmodifiable(_completedLessons);
@@ -131,8 +130,8 @@ class AppState extends ChangeNotifier {
   Map<String, bool> get featureFlags => Map.unmodifiable(_featureFlags);
 
   List<SkillWorkspaceData> get allSkills => [
-        ...SeedCatalog.skills,
         ..._customSkills,
+        ...SeedCatalog.skills,
       ];
 
   List<SkillWorkspaceData> get customSkills => List.unmodifiable(_customSkills);
@@ -198,13 +197,14 @@ class AppState extends ChangeNotifier {
       if (raw != null && raw.isNotEmpty) {
         final m = jsonDecode(raw) as Map<String, dynamic>;
         _isDarkMode = (m['isDarkMode'] as bool?) ?? true;
-        _userName = (m['userName'] as String?) ?? 'Rishi';
+        _onboarded = (m['onboarded'] as bool?) ?? false;
+        _userName = (m['userName'] as String?) ?? 'Learner';
         _learnerTrack = (m['learnerTrack'] as String?) ?? 'College & Career';
-        _careerGoal = (m['careerGoal'] as String?) ?? 'AI & Full-Stack Engineer';
-        _dailyGoalMinutes = (m['dailyGoalMinutes'] as int?) ?? 45;
-        _todayMinutes = (m['todayMinutes'] as int?) ?? 25;
-        _streakDays = (m['streakDays'] as int?) ?? 7;
-        _xp = (m['xp'] as int?) ?? 420;
+        _careerGoal = (m['careerGoal'] as String?) ?? 'Software & AI Engineer';
+        _dailyGoalMinutes = (m['dailyGoalMinutes'] as int?) ?? 30;
+        _todayMinutes = (m['todayMinutes'] as int?) ?? 0;
+        _streakDays = (m['streakDays'] as int?) ?? 1;
+        _xp = (m['xp'] as int?) ?? 0;
         _apiProvider = (m['apiProvider'] as String?) ?? 'gemini';
         _apiKey = (m['apiKey'] as String?) ?? '';
         _activeSkillId = (m['activeSkillId'] as String?) ?? 'python';
@@ -253,7 +253,7 @@ class AppState extends ChangeNotifier {
         }
       }
     } catch (_) {
-      // Keep clean default state if stored payload is malformed
+      // Keep clean default state
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -273,13 +273,14 @@ class AppState extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_storageKey, exportJson());
     } catch (_) {
-      // Ignore storage errors silently in ephemeral test contexts
+      // Ignore storage errors in tests
     }
   }
 
   String exportJson() {
     return jsonEncode({
       'isDarkMode': _isDarkMode,
+      'onboarded': _onboarded,
       'userName': _userName,
       'learnerTrack': _learnerTrack,
       'careerGoal': _careerGoal,
@@ -306,11 +307,29 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  // Mutations
   void setTab(int index) {
     if (_currentTabIndex == index) return;
     _currentTabIndex = index;
     notifyListeners();
+  }
+
+  void completeOnboarding({
+    required String name,
+    required String goal,
+    required String track,
+  }) {
+    _onboarded = true;
+    if (name.trim().isNotEmpty) _userName = name.trim();
+    if (goal.trim().isNotEmpty) _careerGoal = goal.trim();
+    _learnerTrack = track;
+    notifyListeners();
+    _save();
+  }
+
+  void dismissOnboarding() {
+    _onboarded = true;
+    notifyListeners();
+    _save();
   }
 
   void toggleTheme() {
@@ -364,7 +383,41 @@ class AppState extends ChangeNotifier {
     _save();
   }
 
-  /// Searches existing catalog or dynamically creates an AI-generated skill workspace.
+  /// Dynamically builds a REAL workspace from live Wikipedia + Dev.to content!
+  Future<SkillWorkspaceData> buildLiveSkillWorkspace(String query) async {
+    final trimmed = query.trim();
+    final lower = trimmed.toLowerCase();
+
+    // Check if user already generated this exact live topic
+    for (final s in _customSkills) {
+      if (s.title.toLowerCase() == lower ||
+          s.id == 'live_${lower.replaceAll(RegExp(r'[^a-z0-9]+'), '_')}') {
+        _activeSkillId = s.id;
+        notifyListeners();
+        _save();
+        return s;
+      }
+    }
+
+    _buildingSkill = true;
+    notifyListeners();
+    try {
+      final generated = await SkillGenerator.generateFromLiveWeb(trimmed);
+      _customSkills.removeWhere((s) => s.id == generated.id);
+      _customSkills.insert(0, generated);
+      _activeSkillId = generated.id;
+      _xp += 15;
+      _buildingSkill = false;
+      notifyListeners();
+      _save();
+      return generated;
+    } catch (_) {
+      _buildingSkill = false;
+      notifyListeners();
+      return findOrGenerateSkill(trimmed);
+    }
+  }
+
   SkillWorkspaceData findOrGenerateSkill(String query) {
     final trimmed = query.trim();
     final lower = trimmed.toLowerCase();
@@ -384,7 +437,6 @@ class AppState extends ChangeNotifier {
     final generated = SkillGenerator.generateForTopic(trimmed);
     _customSkills.insert(0, generated);
     _activeSkillId = generated.id;
-    _xp += 20;
     notifyListeners();
     _save();
     return generated;
@@ -462,6 +514,14 @@ class AppState extends ChangeNotifier {
     _save();
   }
 
+  void recordLiveCodeRun() {
+    _xp += 10;
+    _todayMinutes += 3;
+    _weeklyMinutes[_weeklyMinutes.length - 1] += 3;
+    notifyListeners();
+    _save();
+  }
+
   void rateFlashcard(String cardId, int confidence) {
     _flashcardMastery[cardId] = confidence;
     _xp += 10;
@@ -485,6 +545,16 @@ class AppState extends ChangeNotifier {
     if (trimmed.isEmpty || _tutorBusy) return;
 
     final contextSkill = tutorContextSkill;
+    final history = _chatMessages
+        .where((m) => m.id != 'welcome_v2')
+        .toList()
+        .reversed
+        .take(6)
+        .toList()
+        .reversed
+        .map((m) => {'role': m.isUser ? 'user' : 'assistant', 'content': m.content})
+        .toList();
+
     _chatMessages.add(ChatMessage(
       id: 'u_${DateTime.now().microsecondsSinceEpoch}',
       isUser: true,
@@ -496,13 +566,14 @@ class AppState extends ChangeNotifier {
     _tutorBusy = true;
     notifyListeners();
 
-    final response = await TutorEngine.reply(
+    final reply = await TutorEngine.reply(
       prompt: trimmed,
       mode: mode,
       skillTitle: contextSkill.title,
       weakTopics: _weakTopics.toList(),
       xp: _xp,
       streakDays: _streakDays,
+      recentHistory: history,
       apiProvider: _apiProvider,
       apiKey: _apiKey,
     );
@@ -510,13 +581,16 @@ class AppState extends ChangeNotifier {
     _chatMessages.add(ChatMessage(
       id: 'a_${DateTime.now().microsecondsSinceEpoch}',
       isUser: false,
-      content: response,
-      modeTag: hasLiveApiKey ? '$mode · Live AI' : mode,
+      content: reply.text,
+      modeTag: reply.sourceLabel,
       skillContext: contextSkill.title,
+      referenceLinks: reply.referenceLinks,
       timestamp: DateTime.now(),
     ));
     _tutorBusy = false;
     _xp += 5;
+    _todayMinutes += 2;
+    _weeklyMinutes[_weeklyMinutes.length - 1] += 2;
     notifyListeners();
     _save();
   }

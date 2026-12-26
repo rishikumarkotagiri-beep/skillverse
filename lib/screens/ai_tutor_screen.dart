@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import 'skill_workspace_screen.dart';
 
 class AiTutorScreen extends StatefulWidget {
   final AppState appState;
@@ -22,7 +24,6 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     'Quiz Me',
     'Weak Areas',
     'Mock Interview',
-    'Study Plan',
   ];
 
   @override
@@ -39,7 +40,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     widget.appState.sendTutorMessage(text, mode: _mode).then((_) {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(
-          _scrollCtrl.position.maxScrollExtent + 160,
+          _scrollCtrl.position.maxScrollExtent + 220,
           duration: const Duration(milliseconds: 280),
           curve: Curves.easeOut,
         );
@@ -47,11 +48,19 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     });
   }
 
+  Future<void> _openWorkspaceFor(String query) async {
+    final skill = await widget.appState.buildLiveSkillWorkspace(query);
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SkillWorkspaceScreen(appState: widget.appState, skillId: skill.id),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.appState;
-    final ctxSkill = s.tutorContextSkill;
-
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -60,37 +69,17 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
             const Text('AI Personal Tutor'),
             Text(
               s.hasLiveApiKey
-                  ? 'Live ${s.apiProvider.toUpperCase()} Connected'
-                  : 'Smart Adaptive Engine (Offline Ready)',
-              style: TextStyle(
+                  ? 'Connected: ${s.apiProvider.toUpperCase()}'
+                  : 'Live AI + Web Knowledge · Free & Active',
+              style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: s.hasLiveApiKey ? AppColors.success : AppColors.accent,
+                color: AppColors.success,
               ),
             ),
           ],
         ),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Switch skill context',
-            icon: const Icon(Icons.tune_rounded),
-            onSelected: s.setTutorContextSkill,
-            itemBuilder: (_) => s.allSkills
-                .map((sk) => PopupMenuItem(
-                      value: sk.id,
-                      child: Row(
-                        children: [
-                          if (sk.id == ctxSkill.id)
-                            const Icon(Icons.check_rounded, size: 16, color: AppColors.primary)
-                          else
-                            const SizedBox(width: 16),
-                          const SizedBox(width: 8),
-                          Text(sk.title),
-                        ],
-                      ),
-                    ))
-                .toList(),
-          ),
           IconButton(
             tooltip: 'Clear chat',
             onPressed: s.clearChat,
@@ -100,51 +89,37 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
       ),
       body: Column(
         children: [
-          // Active context strip + teaching mode chips
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Context: ${ctxSkill.title} · Weak areas: ${s.weakTopics.isEmpty ? "None" : s.weakTopics.take(2).join(", ")}',
-                  style: TextStyle(fontSize: 11.5, color: context.textMuted, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 34,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _modes.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 7),
-                    itemBuilder: (ctx, i) {
-                      final m = _modes[i];
-                      final selected = m == _mode;
-                      return ChoiceChip(
-                        label: Text(m),
-                        visualDensity: VisualDensity.compact,
-                        selected: selected,
-                        selectedColor: AppColors.primary,
-                        labelStyle: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: selected ? Colors.white : context.textPrimary,
-                        ),
-                        onSelected: (_) => setState(() => _mode = m),
-                      );
-                    },
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              scrollDirection: Axis.horizontal,
+              itemCount: _modes.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 7),
+              itemBuilder: (ctx, i) {
+                final m = _modes[i];
+                final selected = m == _mode;
+                return ChoiceChip(
+                  label: Text(m),
+                  visualDensity: VisualDensity.compact,
+                  selected: selected,
+                  selectedColor: AppColors.primary,
+                  labelStyle: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : context.textPrimary,
                   ),
-                ),
-              ],
+                  onSelected: (_) => setState(() => _mode = m),
+                );
+              },
             ),
           ),
           const Divider(height: 1),
 
-          // Messages
           Expanded(
             child: ListView.builder(
               controller: _scrollCtrl,
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              padding: const EdgeInsets.all(14),
               itemCount: s.chatMessages.length + (s.tutorBusy ? 1 : 0),
               itemBuilder: (ctx, i) {
                 if (i == s.chatMessages.length) {
@@ -161,13 +136,9 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
+                          SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
                           SizedBox(width: 10),
-                          Text('Thinking like a great teacher…', style: TextStyle(fontSize: 12.5)),
+                          Text('Searching live AI & web knowledge…', style: TextStyle(fontSize: 12.5)),
                         ],
                       ),
                     ),
@@ -179,7 +150,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                 return Align(
                   alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
-                    constraints: BoxConstraints(maxWidth: MediaQuery.of(ctx).size.width * 0.84),
+                    constraints: BoxConstraints(maxWidth: MediaQuery.of(ctx).size.width * 0.86),
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -202,16 +173,51 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                             style: const TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 0.9,
-                              color: AppColors.accent,
+                              letterSpacing: 0.8,
+                              color: AppColors.success,
                             ),
                           ),
                           const SizedBox(height: 5),
                         ],
-                        _RichMessageText(
-                          text: msg.content,
-                          color: isUser ? Colors.white : context.textPrimary,
+                        SelectableText(
+                          msg.content.replaceAll('**', '').replaceAll('### ', ''),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.48,
+                            color: isUser ? Colors.white : context.textPrimary,
+                          ),
                         ),
+                        if (!isUser && msg.referenceLinks.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: msg.referenceLinks.take(3).map((link) {
+                              return ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                avatar: const Icon(Icons.open_in_new_rounded, size: 13, color: AppColors.accent),
+                                label: Text(
+                                  link.key.length > 32 ? '${link.key.substring(0, 32)}…' : link.key,
+                                  style: const TextStyle(fontSize: 10.5),
+                                ),
+                                onPressed: () => launchUrl(
+                                  Uri.parse(link.value),
+                                  mode: LaunchMode.externalApplication,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                        if (isUser) ...[
+                          const SizedBox(height: 6),
+                          GestureDetector(
+                            onTap: () => _openWorkspaceFor(msg.content),
+                            child: const Text(
+                              '↗ Open as Live Workspace',
+                              style: TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -220,7 +226,6 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
             ),
           ),
 
-          // Quick prompt row
           if (s.chatMessages.length <= 2)
             SizedBox(
               height: 36,
@@ -228,10 +233,10 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 scrollDirection: Axis.horizontal,
                 children: [
-                  'Explain Newton’s third law simply',
-                  'Walk me through Two Sum',
-                  'Give me a 7-day study plan',
-                  'Quiz me on my weak areas',
+                  'What is Quantum Computing?',
+                  'Explain Newton third law',
+                  'Python decorators explained',
+                  'What are Black Holes?',
                 ].map((q) {
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -245,7 +250,6 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
               ),
             ),
 
-          // Input bar
           SafeArea(
             top: false,
             child: Container(
@@ -262,7 +266,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       decoration: const InputDecoration(
-                        hintText: 'Ask any doubt, topic, or code question…',
+                        hintText: 'Ask anything — no API key needed…',
                         contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       ),
                     ),
@@ -279,25 +283,6 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _RichMessageText extends StatelessWidget {
-  final String text;
-  final Color color;
-  const _RichMessageText({required this.text, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final cleaned = text
-        .replaceAll('### ', '')
-        .replaceAll('**', '')
-        .replaceAll('```python\n', '')
-        .replaceAll('```', '');
-    return Text(
-      cleaned,
-      style: TextStyle(fontSize: 13.5, height: 1.45, color: color),
     );
   }
 }

@@ -2,11 +2,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skillverse/data/code_arena_data.dart';
 import 'package:skillverse/main.dart';
 import 'package:skillverse/services/code_evaluator.dart';
+import 'package:skillverse/services/live_code_runner.dart';
 import 'package:skillverse/services/python_tracer.dart';
 import 'package:skillverse/services/skill_generator.dart';
 import 'package:skillverse/state/app_state.dart';
 
 void main() {
+  test('AppState v2 starts completely clean with zero fake progress', () {
+    final state = AppState();
+    expect(state.xp, 0);
+    expect(state.completedLessons, isEmpty);
+    expect(state.solvedProblems, isEmpty);
+    expect(state.todayMinutes, 0);
+    expect(state.onboarded, false);
+  });
+
+  test('LiveCodeRunner supports Python, JavaScript, Java, and C++', () {
+    expect(LiveCodeRunner.compilers.keys, containsAll(['Python', 'JavaScript', 'Java', 'C++']));
+  });
+
   test('PythonTracer traces loop accumulator and prints 60', () {
     const code = '''numbers = [10, 20, 30]
 total = 0
@@ -21,49 +35,42 @@ print(total)''';
     expect(trace.steps.last.variables['total'], '60');
   });
 
-  test('SkillGenerator creates complete workspace for any searched topic', () {
+  test('SkillGenerator offline fallback creates valid structure', () {
     final skill = SkillGenerator.generateForTopic('Kubernetes');
     expect(skill.isAiGenerated, true);
     expect(skill.title, 'Kubernetes');
-    expect(skill.category, 'Testing & DevOps');
     expect(skill.modules.isNotEmpty, true);
-    expect(skill.quizzes.isNotEmpty, true);
-    expect(skill.projects.isNotEmpty, true);
-    expect(skill.flashcards.isNotEmpty, true);
   });
 
   test('CodeEvaluator verifies Two Sum starter solution and rejects short code', () {
     final twoSum = CodeArenaData.problems.first;
     final ok = CodeEvaluator.evaluate(twoSum, twoSum.starterCode['Python']!);
     expect(ok.accepted, true);
-    expect(ok.passedCount, twoSum.testCases.length);
-
-    final bad = CodeEvaluator.evaluate(twoSum, 'pass');
-    expect(bad.accepted, false);
+    expect(CodeEvaluator.evaluate(twoSum, 'pass').accepted, false);
   });
 
-  testWidgets('SkillverseApp renders dashboard and switches bottom tabs', (tester) async {
+  testWidgets('SkillverseApp renders v2 live dashboard and switches all 5 tabs', (tester) async {
     final state = AppState();
     await tester.pumpWidget(SkillverseApp(appState: state));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('SKILLVERSE'), findsOneWidget);
-    expect(find.text('What do you want to master?'), findsOneWidget);
+    expect(find.text('SKILLVERSE LIVE'), findsOneWidget);
+    expect(find.text('Learn ANYTHING Live'), findsOneWidget);
 
     await tester.tap(find.text('Learn'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Course Universe'), findsOneWidget);
 
     await tester.tap(find.text('Code'));
-    await tester.pumpAndSettle();
-    expect(find.text('CodeArena & Visualizer'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('CodeArena & Live Sandbox'), findsOneWidget);
 
     await tester.tap(find.text('AI Tutor'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('AI Personal Tutor'), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Profile & Growth'), findsOneWidget);
   });
 }

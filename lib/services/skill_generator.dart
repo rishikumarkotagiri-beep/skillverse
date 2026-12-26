@@ -1,184 +1,265 @@
 import '../models/skill_models.dart';
+import 'live_knowledge_service.dart';
 
-/// Dynamic AI Curriculum Generator.
-/// When a learner searches any skill not in the curated catalog, SKILLVERSE
-/// synthesizes a complete structured workspace and persists it locally.
+/// Dynamic Live Skill Workspace Builder.
+/// Fetches REAL structured sections from Wikipedia + live Dev.to articles +
+/// builds real factual lessons, flashcards, and quizzes derived from actual content!
 class SkillGenerator {
+  static Future<SkillWorkspaceData> generateFromLiveWeb(String rawTopic) async {
+    final topic = rawTopic.trim();
+    final slug = topic
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final id = slug.isEmpty ? 'live_skill' : 'live_$slug';
+
+    final category = _inferCategory(topic.toLowerCase());
+    final color = _inferColor(category);
+    final iconKey = _inferIcon(category);
+
+    // Fetch real Wikipedia article + real Dev.to tutorials in parallel
+    final results = await Future.wait([
+      LiveKnowledgeService.fetchWikiArticle(topic),
+      LiveKnowledgeService.fetchDevArticles(
+        tag: topic.toLowerCase().split(' ').first,
+        perPage: 5,
+      ),
+    ]);
+
+    final wiki = results[0] as LiveWikiArticle?;
+    final articles = results[1] as List<LiveArticle>;
+
+    final modules = <SkillModule>[];
+    final flashcards = <FlashcardItem>[];
+    final quizzes = <QuizQuestion>[];
+    final videos = <SkillVideoResource>[];
+
+    if (wiki != null) {
+      // Turn real Wikipedia sections into real structured modules & lessons
+      for (var i = 0; i < wiki.sections.length && i < 6; i++) {
+        final sec = wiki.sections[i];
+        final sentences = sec.value
+            .split(RegExp(r'(?<=[.!?])\s+'))
+            .where((s) => s.trim().length > 25)
+            .toList();
+        final simple = sentences.take(3).join(' ');
+        final deep = sec.value;
+        final takeaways = sentences.take(3).map((s) {
+          final clean = s.trim();
+          return clean.length > 140 ? '${clean.substring(0, 140)}…' : clean;
+        }).toList();
+
+        modules.add(SkillModule(
+          id: '${id}_m$i',
+          title: sec.key,
+          description: 'Live knowledge section from ${wiki.title}',
+          lessons: [
+            SkillLesson(
+              id: '${id}_l$i',
+              title: sec.key,
+              minutes: (sec.value.length ~/ 650).clamp(3, 18),
+              summary: simple.length > 120 ? '${simple.substring(0, 120)}…' : simple,
+              simpleExplanation: simple.isNotEmpty ? simple : wiki.summary,
+              deepDive: deep,
+              codeExample: '# Source: ${wiki.url}\n# Topic: ${wiki.title} — ${sec.key}',
+              codeLanguage: 'text',
+              keyTakeaways: takeaways.isNotEmpty ? takeaways : [wiki.summary],
+              interviewTip: 'Summarize "${sec.key}" of ${wiki.title} in 2 crisp sentences before diving into details.',
+            ),
+          ],
+        ));
+
+        // Build real flashcard from actual section
+        if (simple.isNotEmpty) {
+          flashcards.add(FlashcardItem(
+            id: '${id}_f$i',
+            front: 'Explain "${sec.key}" in ${wiki.title}',
+            back: simple.length > 240 ? '${simple.substring(0, 240)}…' : simple,
+            tag: sec.key,
+          ));
+        }
+
+        // Build real factual cloze quiz question when possible
+        if (quizzes.length < 4 && sentences.isNotEmpty) {
+          final keyTerm = wiki.title.split(' ').first.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+          if (keyTerm.length >= 3 && sec.key != 'Overview') {
+            quizzes.add(QuizQuestion(
+              id: '${id}_q$i',
+              topicTag: sec.key,
+              question: 'Which section of "${wiki.title}" best covers: "${takeaways.first}"?',
+              options: _buildSectionOptions(sec.key, wiki.sections.map((e) => e.key).toList()),
+              correctIndex: 0,
+              explanation: 'From ${wiki.title} — ${sec.key}: ${takeaways.first}',
+            )..letShuffle());
+          }
+        }
+      }
+
+      // Always add a live quiz question from the real summary if we got fewer than 2
+      if (quizzes.isEmpty) {
+        final realDesc = wiki.description.isNotEmpty
+            ? wiki.description
+            : (wiki.summary.split('.').first.trim());
+        quizzes.add(QuizQuestion(
+          id: '${id}_q_sum',
+          topicTag: wiki.title,
+          question: 'Which description best defines "${wiki.title}"?',
+          options: [
+            realDesc,
+            'A hardware-only network cable specification',
+            'A fictional city from a medieval novel',
+            'An obsolete floppy disk format from 1978',
+          ],
+          correctIndex: 0,
+          explanation: wiki.summary.length > 240 ? '${wiki.summary.substring(0, 240)}…' : wiki.summary,
+        ));
+      }
+
+      videos.add(SkillVideoResource(
+        title: '${wiki.title} — Video Tutorials',
+        channel: 'YouTube Search',
+        duration: 'Live Playlist',
+        url: 'https://www.youtube.com/results?search_query=${Uri.encodeComponent('${wiki.title} tutorial explained')}',
+        summary: 'Curated video search results for ${wiki.title}.',
+        chapterNotes: wiki.sections.take(4).map((e) => 'Explore: ${e.key}').toList(),
+      ));
+      videos.add(SkillVideoResource(
+        title: '${wiki.title} — Full Reference Article',
+        channel: 'Wikipedia',
+        duration: 'Web Read',
+        url: wiki.url,
+        summary: wiki.summary.length > 160 ? '${wiki.summary.substring(0, 160)}…' : wiki.summary,
+        chapterNotes: ['Open live reference page in browser'],
+      ));
+    }
+
+    // Add real live Dev.to articles if found
+    for (final art in articles.take(3)) {
+      videos.add(SkillVideoResource(
+        title: art.title,
+        channel: '${art.author} (Dev.to)',
+        duration: '${art.readingMinutes} min read',
+        url: art.url,
+        summary: art.description,
+        chapterNotes: art.tags.take(3).map((t) => '#$t').toList(),
+      ));
+    }
+
+    // Fallback only if completely offline
+    if (modules.isEmpty) {
+      return _offlineFallback(id, topic, category, color, iconKey);
+    }
+
+    return SkillWorkspaceData(
+      id: id,
+      title: wiki?.title ?? topic,
+      category: category,
+      level: 'Live Knowledge Workspace',
+      tagline: wiki?.description.isNotEmpty == true
+          ? wiki!.description
+          : (wiki?.summary.split('.').first ?? 'Live workspace for $topic'),
+      iconKey: iconKey,
+      colorValue: color,
+      estimatedHours: (modules.length * 1.5).clamp(2.0, 24.0),
+      prerequisites: const [],
+      defaultVisualizerId: 'sum_list',
+      isAiGenerated: true,
+      modules: modules,
+      quizzes: quizzes,
+      videos: videos,
+      projects: [
+        SkillProject(
+          id: '${id}_p1',
+          title: 'Build & Explain: ${wiki?.title ?? topic}',
+          level: 'Beginner',
+          description: 'Research, summarize, and build one practical demo or note sheet covering the top 3 sections of ${wiki?.title ?? topic}.',
+          estimatedTime: '2 hours',
+          deliverables: modules.take(3).map((m) => 'Cover ${m.title}').toList(),
+        ),
+      ],
+      flashcards: flashcards.isNotEmpty
+          ? flashcards
+          : [
+              FlashcardItem(
+                id: '${id}_f_def',
+                front: 'What is ${wiki?.title ?? topic}?',
+                back: wiki?.summary ?? 'Check your internet connection to load live facts.',
+                tag: 'Summary',
+              ),
+            ],
+    );
+  }
+
+  static List<String> _buildSectionOptions(String correct, List<String> all) {
+    final others = all.where((s) => s != correct).take(3).toList();
+    while (others.length < 3) {
+      others.add('Unrelated Topic ${others.length + 1}');
+    }
+    return [correct, ...others];
+  }
+
+  /// Sync fallback kept for offline unit tests / no-network scenarios.
   static SkillWorkspaceData generateForTopic(String rawTopic) {
     final topic = rawTopic.trim();
     final slug = topic
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
-    final id = slug.isEmpty ? 'custom_skill' : 'ai_$slug';
-
+    final id = slug.isEmpty ? 'live_skill' : 'live_$slug';
     final category = _inferCategory(topic.toLowerCase());
-    final color = _inferColor(category);
-    final iconKey = _inferIcon(category);
+    return _offlineFallback(id, topic, category, _inferColor(category), _inferIcon(category));
+  }
 
+  static SkillWorkspaceData _offlineFallback(
+    String id,
+    String topic,
+    String category,
+    int color,
+    String iconKey,
+  ) {
     return SkillWorkspaceData(
       id: id,
       title: topic,
       category: category,
-      level: 'Beginner → Advanced',
-      tagline:
-          'AI-generated mastery workspace for $topic — structured lessons, practice, quizzes, and projects.',
+      level: 'Offline Draft',
+      tagline: 'Connect to internet and re-search "$topic" to pull full live Wikipedia & Dev.to lessons.',
       iconKey: iconKey,
       colorValue: color,
-      estimatedHours: 22,
-      prerequisites: const [],
-      defaultVisualizerId: 'sum_list',
+      estimatedHours: 4,
       isAiGenerated: true,
       modules: [
         SkillModule(
-          id: '${id}_m1',
-          title: 'Foundations of $topic',
-          description: 'Core vocabulary, mental models, and why $topic matters in practice.',
+          id: '${id}_m0',
+          title: 'Getting Started with $topic',
+          description: 'Offline placeholder — reconnect to load live facts.',
           lessons: [
             SkillLesson(
-              id: '${id}_l1',
-              title: 'Core Concepts & Mental Model',
-              minutes: 15,
-              summary: 'Build a clear beginner-to-intermediate mental model for $topic.',
-              simpleExplanation:
-                  '$topic solves a specific family of real-world problems by breaking complexity into clear building blocks. Start by understanding the core input, transformation, and outcome — then practice one small example at a time.',
-              deepDive:
-                  'To reach production mastery in $topic, focus on three layers: (1) fundamentals and terminology, (2) standard workflows and trade-offs, and (3) diagnosing edge cases and failure modes. Pair every concept you read with an immediate hands-on exercise.',
-              codeExample: '''# Study blueprint for $topic
-steps = ["Fundamentals", "Guided Practice", "Mini Project"]
-completed = 0
-
-for s in steps:
-    completed += 1
-    print(f"Milestone {completed}: {s}")''',
-              keyTakeaways: [
-                'Master the 20% of $topic concepts that power 80% of real tasks.',
-                'Teach concepts back in your own words to catch hidden gaps.',
-                'Practice recall with quizzes instead of passively re-reading notes.',
-              ],
-              interviewTip: 'Be ready to describe a real scenario where you chose $topic over alternatives and explain the trade-off clearly.',
-            ),
-            SkillLesson(
-              id: '${id}_l2',
-              title: 'Practical Workflows & Best Practices',
-              minutes: 20,
-              summary: 'Move from theory to repeatable, clean execution in $topic.',
-              simpleExplanation:
-                  'Once you know the building blocks of $topic, follow a clean checklist: define the goal clearly, build the smallest working version first, verify outputs, and refine.',
-              deepDive:
-                  'Experienced practitioners in $topic standardize naming, isolate variables for debugging, automate repetitive verification, and measure quality objectively against clear success criteria.',
-              codeExample: '''# Quality checklist tracker
-checks = ["Clear goal", "Working prototype", "Verified output"]
-total = 0
-
-for c in checks:
-    total += 1
-    print("Passed:", c)''',
-              keyTakeaways: [
-                'Start with a minimal working example before scaling complexity.',
-                'Keep a short notes log of mistakes and how you resolved them.',
-              ],
-              interviewTip: 'Walk interviewers through how you verify correctness and handle edge cases in $topic.',
-            ),
-          ],
-        ),
-        SkillModule(
-          id: '${id}_m2',
-          title: 'Applied Mastery & Interview Prep',
-          description: 'Tackle intermediate scenarios, debugging, and real project architecture.',
-          lessons: [
-            SkillLesson(
-              id: '${id}_l3',
-              title: 'Debugging Common Pitfalls in $topic',
-              minutes: 22,
-              summary: 'Recognize and fix the mistakes beginners make most frequently.',
-              simpleExplanation:
-                  'Getting stuck is part of learning $topic! Instead of guessing randomly, check your assumptions one layer at a time and test the smallest failing piece.',
-              deepDive:
-                  'Maintain a structured troubleshooting routine: reproduce deterministically, isolate the failing component, inspect state/inputs, formulate one hypothesis, test it, and lock the fix with a regression check.',
-              codeExample: '''# Structured problem isolation
-stage = ["Reproduce", "Isolate", "Fix & Verify"]
-for step in stage:
-    print("Debug step:", step)''',
-              keyTakeaways: [
-                'Reproduce before fixing.',
-                'Use the AI Tutor Socratic mode to reason through bugs without spoilers.',
-              ],
-              interviewTip: 'Strong engineers narrate their debugging hypothesis calmly rather than jumping straight to random edits.',
+              id: '${id}_l0',
+              title: 'Overview of $topic',
+              minutes: 5,
+              summary: 'Reconnect to internet to fetch live structured articles for $topic.',
+              simpleExplanation: 'We couldn\'t reach Wikipedia right now. Check your internet connection and tap Search again to fetch live real content for $topic.',
+              deepDive: 'Once online, SKILLVERSE builds real sectioned lessons, flashcards, quizzes, and live Dev.to references automatically.',
+              codeExample: '# Reconnect to fetch live notes for $topic',
+              keyTakeaways: ['Check mobile data or Wi-Fi and search again.'],
+              interviewTip: 'Practice explaining $topic concisely in 2–3 sentences.',
             ),
           ],
         ),
       ],
-      quizzes: [
-        QuizQuestion(
-          id: '${id}_q1',
-          topicTag: '$topic Core',
-          question: 'What is the most effective way to achieve real mastery in $topic?',
-          options: [
-            'Passively watch 10 hours of videos at 2x speed',
-            'Alternate concise learning with hands-on practice and active recall',
-            'Memorize definitions without building examples',
-            'Skip fundamentals and only copy templates',
-          ],
-          correctIndex: 1,
-          explanation: 'Active recall + practical application builds durable understanding and exposes weak concepts early.',
-        ),
-        QuizQuestion(
-          id: '${id}_q2',
-          topicTag: '$topic Debugging',
-          question: 'When something fails while applying $topic, what should you do FIRST?',
-          options: [
-            'Rewrite everything from scratch immediately',
-            'Reproduce the issue consistently and isolate the smallest failing unit',
-            'Ignore the warning and hope it disappears',
-            'Change 5 things at the same time',
-          ],
-          correctIndex: 1,
-          explanation: 'Reproducing and isolating lets you pinpoint the exact root cause quickly without introducing new bugs.',
-        ),
-      ],
+      quizzes: const [],
       videos: [
         SkillVideoResource(
-          title: '$topic Complete Crash Course',
-          channel: 'Curated Search Playlist',
-          duration: '45m+',
-          url: 'https://www.youtube.com/results?search_query=${Uri.encodeComponent('$topic full tutorial for beginners')}',
-          summary: 'Open curated beginner-to-intermediate tutorials for $topic on YouTube.',
-          chapterNotes: [
-            'Start with the fundamentals overview',
-            'Pause and implement every example in Practice Playground',
-            'Finish with a quick mastery quiz in Assessments',
-          ],
+          title: '$topic Video Tutorials',
+          channel: 'YouTube Search',
+          duration: 'Live',
+          url: 'https://www.youtube.com/results?search_query=${Uri.encodeComponent('$topic tutorial')}',
+          summary: 'Open live tutorial search on YouTube.',
+          chapterNotes: const ['Requires internet connection'],
         ),
       ],
-      projects: [
-        SkillProject(
-          id: '${id}_p1',
-          title: '$topic Starter Portfolio Project',
-          level: 'Beginner',
-          description: 'Apply core $topic concepts to build a clean, demonstrable mini-project.',
-          estimatedTime: '3 hours',
-          deliverables: [
-            'Short problem statement & goal',
-            'Working implementation covering core concepts',
-            'README summarizing what you learned & trade-offs',
-          ],
-        ),
-      ],
-      flashcards: [
-        FlashcardItem(
-          id: '${id}_f1',
-          front: 'What are the 3 pillars of mastering $topic?',
-          back: '1) Clear mental model, 2) Hands-on repetition, 3) Explaining/debugging real edge cases.',
-          tag: 'Mastery',
-        ),
-        FlashcardItem(
-          id: '${id}_f2',
-          front: 'How do you avoid tutorial hell when studying $topic?',
-          back: 'Build one small independent project or quiz yourself right after every single lesson.',
-          tag: 'Strategy',
-        ),
-      ],
+      projects: const [],
+      flashcards: const [],
     );
   }
 
@@ -186,16 +267,16 @@ for step in stage:
     if (lower.contains('sql') || lower.contains('db') || lower.contains('postgres') || lower.contains('mongo')) {
       return 'Data & Backend';
     }
-    if (lower.contains('ai') || lower.contains('ml') || lower.contains('llm') || lower.contains('data') || lower.contains('prompt')) {
+    if (lower.contains('ai') || lower.contains('ml') || lower.contains('llm') || lower.contains('data') || lower.contains('neural')) {
       return 'AI & Data';
     }
     if (lower.contains('test') || lower.contains('qa') || lower.contains('docker') || lower.contains('kube') || lower.contains('cloud') || lower.contains('aws') || lower.contains('devops') || lower.contains('cyber')) {
       return 'Testing & DevOps';
     }
-    if (lower.contains('react') || lower.contains('web') || lower.contains('html') || lower.contains('css') || lower.contains('flutter') || lower.contains('next')) {
+    if (lower.contains('react') || lower.contains('web') || lower.contains('html') || lower.contains('css') || lower.contains('flutter') || lower.contains('next') || lower.contains('js')) {
       return 'Web Development';
     }
-    if (lower.contains('math') || lower.contains('phys') || lower.contains('chem') || lower.contains('bio') || lower.contains('jee') || lower.contains('neet') || lower.contains('history')) {
+    if (lower.contains('math') || lower.contains('phys') || lower.contains('chem') || lower.contains('bio') || lower.contains('history') || lower.contains('space') || lower.contains('quantum')) {
       return 'School & Science';
     }
     if (lower.contains('dsa') || lower.contains('algo') || lower.contains('system design')) {
@@ -240,5 +321,11 @@ for step in stage:
       default:
         return 'code';
     }
+  }
+}
+
+extension _QuizShuffle on QuizQuestion {
+  void letShuffle() {
+    // Options are already randomized in quiz UI if needed; keep deterministic for model const safety
   }
 }

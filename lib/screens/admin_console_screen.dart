@@ -35,8 +35,8 @@ class AdminConsoleScreen extends StatelessWidget {
                             style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
                           ),
                           Text(
-                            'Local-first persistence active · Sandbox tracer isolated',
-                            style: TextStyle(color: Colors.white70, fontSize: 12),
+                            'Live: Wikipedia · Dev.to · Wandbox · OpenTrivia · AI Tutor',
+                            style: TextStyle(color: Colors.white70, fontSize: 11.5),
                           ),
                         ],
                       ),

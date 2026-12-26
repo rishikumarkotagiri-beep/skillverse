@@ -420,6 +420,7 @@ class ChatMessage {
   final DateTime timestamp;
   final String? modeTag;
   final String? skillContext;
+  final List<MapEntry<String, String>> referenceLinks;
 
   const ChatMessage({
     required this.id,
@@ -428,6 +429,7 @@ class ChatMessage {
     required this.timestamp,
     this.modeTag,
     this.skillContext,
+    this.referenceLinks = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -437,6 +439,9 @@ class ChatMessage {
         'timestamp': timestamp.toIso8601String(),
         'modeTag': modeTag,
         'skillContext': skillContext,
+        'referenceLinks': referenceLinks
+            .map((e) => {'label': e.key, 'url': e.value})
+            .toList(),
       };
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -446,6 +451,16 @@ class ChatMessage {
         timestamp: DateTime.tryParse(j['timestamp'] as String) ?? DateTime.now(),
         modeTag: j['modeTag'] as String?,
         skillContext: j['skillContext'] as String?,
+        referenceLinks: ((j['referenceLinks'] as List?) ?? [])
+            .map((e) {
+              final m = e as Map<String, dynamic>;
+              return MapEntry(
+                (m['label'] as String?) ?? 'Source',
+                (m['url'] as String?) ?? '',
+              );
+            })
+            .where((e) => e.value.isNotEmpty)
+            .toList(),
       );
 }
 
