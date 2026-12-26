@@ -3,6 +3,7 @@ import '../data/jntuh_syllabus.dart';
 import '../data/languages_courses.dart';
 import '../data/syllabus_classes.dart';
 import '../models/syllabus_models.dart';
+import '../services/content_repository.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/progress_ring.dart';
@@ -183,7 +184,7 @@ class _SyllabusHubScreenState extends State<SyllabusHubScreen> {
           subtitle: cls.tagline,
           progress: s.classProgress(cls),
           accent: Color(cls.colorValue),
-          badgeText: '${cls.subjects.length} subjects · ${cls.totalTopics} chapters',
+          badgeText: '${cls.subjects.length} subjects · ${cls.subjects.fold(0, (a, b) => a + b.chapters.length)} ch · ${ContentRepository.topicCountForClass(cls)} topics',
         ),
         const SizedBox(height: 12),
         ...cls.subjects.map((sub) => _SubjectCard(appState: s, subject: sub)),
@@ -379,7 +380,7 @@ class _SubjectCard extends StatelessWidget {
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$done/${subject.totalTopics} mastered · ${subject.chapters.length} ch/units',
+              Text('$done/${ContentRepository.topicCountForSubject(subject)} topics mastered · ${subject.chapters.length} ch/units',
                   style: TextStyle(fontSize: 11, color: context.textMuted)),
               const SizedBox(height: 4),
               ClipRRect(
@@ -389,6 +390,8 @@ class _SubjectCard extends StatelessWidget {
             ],
           ),
           children: subject.chapters.map((ch) {
+            final topics = ContentRepository.topicsFor(ch);
+            final chDone = topics.where((t) => appState.completedTopics.contains(t.id)).length;
             return Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
               child: Material(
@@ -403,11 +406,21 @@ class _SubjectCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Ch ${ch.number}: ${ch.title}',
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: accent)),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text('Ch ${ch.number}: ${ch.title}',
+                                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: accent)),
+                          ),
+                          Text('$chDone/${topics.length}',
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: chDone == topics.length && topics.isNotEmpty ? AppColors.success : context.textMuted)),
+                        ],
+                      ),
                       const SizedBox(height: 2),
                       Text(ch.overview, style: TextStyle(fontSize: 11, color: context.textMuted)),
-                      ...ch.topics.map((topic) {
+                      ...List.generate(topics.length, (idx) {
+                        final topic = topics[idx];
+                        final next = idx + 1 < topics.length ? topics[idx + 1] : null;
                         final isDone = appState.completedTopics.contains(topic.id);
                         return ListTile(
                           dense: true,
@@ -419,6 +432,7 @@ class _SubjectCard extends StatelessWidget {
                                 subject: subject,
                                 chapter: ch,
                                 topic: topic,
+                                nextTopic: next,
                               ),
                             ),
                           ),
@@ -427,8 +441,9 @@ class _SubjectCard extends StatelessWidget {
                             color: isDone ? AppColors.success : accent,
                             size: 18,
                           ),
-                          title: Text(topic.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
-                          subtitle: const Text('Theory · Formula · Diagram', style: TextStyle(fontSize: 10.5)),
+                          title: Text('${idx + 1}. ${topic.title}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                          subtitle: Text('${topic.minutes} min · ${topic.summary}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5)),
                           trailing: const Icon(Icons.chevron_right_rounded, size: 18),
                         );
                       }),

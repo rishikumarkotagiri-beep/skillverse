@@ -4,7 +4,15 @@ import '../models/syllabus_models.dart';
 /// starter templates, reference editorial solutions, diagram keys,
 /// and REAL executable Python & JavaScript test harnesses for Wandbox!
 class LeetCodeBank {
-  static const List<LeetCodeProblem> problems = [
+  static List<LeetCodeProblem> _problems = List<LeetCodeProblem>.from(_seedProblems);
+
+  static List<LeetCodeProblem> get problems => _problems;
+
+  static void replaceProblems(List<LeetCodeProblem> loaded) {
+    _problems = loaded;
+  }
+
+  static const List<LeetCodeProblem> _seedProblems = [
     LeetCodeProblem(
       number: 1,
       id: 'lc_1_two_sum',
@@ -551,19 +559,31 @@ else { console.error("Wrong Answer"); process.exit(1); }''',
   static const List<String> allTopics = [
     'All',
     'Array',
-    'Hash Table',
     'String',
+    'Hash Table',
+    'Two Pointers',
+    'Sliding Window',
     'Stack',
+    'Queue',
     'Binary Search',
+    'Dynamic Programming',
+    'Greedy',
+    'Backtracking',
+    'Sorting',
+    'Heap',
+    'Prefix Sum',
+    'Matrix',
     'Linked List',
     'Trees',
-    'Dynamic Programming',
-    'Two Pointers',
-    'Sorting',
-    'Greedy',
+    'Graphs',
+    'Recursion',
+    'Bit Manipulation',
     'Math',
   ];
 
   static int countByDifficulty(String diff) =>
       problems.where((p) => p.difficulty == diff).length;
+
+  static int countByTopic(String topic) =>
+      problems.where((p) => p.topics.contains(topic)).length;
 }

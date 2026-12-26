@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/leetcode_bank.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
-import '../widgets/progress_ring.dart';
+import '../widgets/coding_tracker_card.dart';
 import '../widgets/skill_icons.dart';
 import 'leetcode_problem_screen.dart';
 import 'live_playground_view.dart';
@@ -23,14 +23,23 @@ class _LeetCodeHubScreenState extends State<LeetCodeHubScreen> {
   String _topic = 'All';
   String _query = '';
   bool _onlyUnsolved = false;
+  bool _showTracker = true;
 
   @override
   Widget build(BuildContext context) {
     final s = widget.appState;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('LeetCode Arena'),
+        title: Text('LeetCode (${LeetCodeBank.problems.length})'),
         actions: [
+          IconButton(
+            tooltip: _showTracker ? 'Hide tracker' : 'Show tracker',
+            icon: Icon(
+              _showTracker ? Icons.analytics_rounded : Icons.analytics_outlined,
+              color: AppColors.accent,
+            ),
+            onPressed: () => setState(() => _showTracker = !_showTracker),
+          ),
           IconButton(
             tooltip: 'Pick Random Problem',
             icon: const Icon(Icons.shuffle_rounded, color: AppColors.warning),
@@ -71,12 +80,6 @@ class _LeetCodeHubScreenState extends State<LeetCodeHubScreen> {
   }
 
   Widget _buildProblems(AppState s) {
-    final total = LeetCodeBank.problems.length;
-    final solvedTotal = s.solvedLeetCode.length;
-    final easyTot = LeetCodeBank.countByDifficulty('Easy');
-    final medTot = LeetCodeBank.countByDifficulty('Medium');
-    final hardTot = LeetCodeBank.countByDifficulty('Hard');
-
     final filtered = LeetCodeBank.problems.where((p) {
       if (_diff != 'All' && p.difficulty != _diff) return false;
       if (_topic != 'All' && !p.topics.contains(_topic)) return false;
@@ -88,163 +91,119 @@ class _LeetCodeHubScreenState extends State<LeetCodeHubScreen> {
       return true;
     }).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-      children: [
-        // LeetCode-style stats dashboard
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                ProgressRing(
-                  progress: total == 0 ? 0 : solvedTotal / total,
-                  size: 74,
-                  strokeWidth: 7,
-                  color: AppColors.warning,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('$solvedTotal', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                      Text('/$total', style: TextStyle(fontSize: 10, color: context.textMuted)),
-                    ],
-                  ),
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              if (_showTracker) ...[
+                CodingTrackerCard(
+                  appState: s,
+                  onTopicSelected: (t) => setState(() => _topic = t),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    children: [
-                      _DiffBar(label: 'Easy', solved: s.leetCodeEasySolved, total: easyTot, color: AppColors.success),
-                      const SizedBox(height: 6),
-                      _DiffBar(label: 'Medium', solved: s.leetCodeMediumSolved, total: medTot, color: AppColors.warning),
-                      const SizedBox(height: 6),
-                      _DiffBar(label: 'Hard', solved: s.leetCodeHardSolved, total: hardTot, color: AppColors.danger),
-                    ],
-                  ),
-                ),
+                const SizedBox(height: 12),
               ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        TextField(
-          onChanged: (v) => setState(() => _query = v),
-          decoration: const InputDecoration(
-            hintText: 'Search #number or problem title…',
-            prefixIcon: Icon(Icons.search_rounded),
-            isDense: true,
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        // Difficulty + unsolved chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              ...['All', 'Easy', 'Medium', 'Hard'].map((d) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(d),
-                      visualDensity: VisualDensity.compact,
-                      selected: _diff == d,
-                      selectedColor: d == 'All' ? AppColors.primary : difficultyColor(d),
-                      labelStyle: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: _diff == d ? Colors.white : context.textPrimary,
-                      ),
-                      onSelected: (_) => setState(() => _diff = d),
-                    ),
-                  )),
-              FilterChip(
-                label: const Text('Unsolved'),
-                visualDensity: VisualDensity.compact,
-                selected: _onlyUnsolved,
-                onSelected: (v) => setState(() => _onlyUnsolved = v),
+              TextField(
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  hintText: 'Search all ${LeetCodeBank.problems.length} problems by #number or title…',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  isDense: true,
+                ),
               ),
-            ],
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ...['All', 'Easy', 'Medium', 'Hard'].map((d) => Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(d),
+                            visualDensity: VisualDensity.compact,
+                            selected: _diff == d,
+                            selectedColor: d == 'All' ? AppColors.primary : difficultyColor(d),
+                            labelStyle: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: _diff == d ? Colors.white : context.textPrimary,
+                            ),
+                            onSelected: (_) => setState(() => _diff = d),
+                          ),
+                        )),
+                    FilterChip(
+                      label: const Text('Unsolved'),
+                      visualDensity: VisualDensity.compact,
+                      selected: _onlyUnsolved,
+                      onSelected: (v) => setState(() => _onlyUnsolved = v),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 32,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: LeetCodeBank.allTopics.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 6),
+                  itemBuilder: (ctx, i) {
+                    final t = LeetCodeBank.allTopics[i];
+                    return ChoiceChip(
+                      label: Text(t),
+                      visualDensity: VisualDensity.compact,
+                      selected: t == _topic,
+                      onSelected: (_) => setState(() => _topic = t),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Showing ${filtered.length} of ${LeetCodeBank.problems.length} problems',
+                style: TextStyle(fontSize: 11.5, color: context.textMuted, fontWeight: FontWeight.w700),
+              ),
+            ]),
           ),
         ),
-        const SizedBox(height: 8),
-
-        // Topic chips
-        SizedBox(
-          height: 32,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: LeetCodeBank.allTopics.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 6),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+          sliver: SliverList.builder(
+            itemCount: filtered.length,
             itemBuilder: (ctx, i) {
-              final t = LeetCodeBank.allTopics[i];
-              final sel = t == _topic;
-              return ChoiceChip(
-                label: Text(t),
-                visualDensity: VisualDensity.compact,
-                selected: sel,
-                onSelected: (_) => setState(() => _topic = t),
+              final p = filtered[i];
+              final solved = s.solvedLeetCode.contains(p.id);
+              final color = difficultyColor(p.difficulty);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: ListTile(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => LeetCodeProblemScreen(appState: s, problem: p)),
+                    ),
+                    leading: SizedBox(
+                      width: 38,
+                      child: Center(
+                        child: solved
+                            ? const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 22)
+                            : Text('#${p.number}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: context.textMuted)),
+                      ),
+                    ),
+                    title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                    subtitle: Text(
+                      '${p.topics.join(" · ")}  •  Acc ${p.acceptanceRate}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: context.textMuted),
+                    ),
+                    trailing: Text(p.difficulty, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 11.5)),
+                  ),
+                ),
               );
             },
           ),
         ),
-        const SizedBox(height: 12),
-
-        ...filtered.map((p) {
-          final solved = s.solvedLeetCode.contains(p.id);
-          final color = difficultyColor(p.difficulty);
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              child: ListTile(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => LeetCodeProblemScreen(appState: s, problem: p)),
-                ),
-                leading: SizedBox(
-                  width: 34,
-                  child: Center(
-                    child: solved
-                        ? const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 22)
-                        : Text('#${p.number}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: context.textMuted)),
-                  ),
-                ),
-                title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: Text('${p.topics.join(" · ")}  •  Acc ${p.acceptanceRate}',
-                    style: TextStyle(fontSize: 11, color: context.textMuted)),
-                trailing: Text(p.difficulty, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 11.5)),
-              ),
-            ),
-          );
-        }),
-      ],
-    );
-  }
-}
-
-class _DiffBar extends StatelessWidget {
-  final String label;
-  final int solved;
-  final int total;
-  final Color color;
-  const _DiffBar({required this.label, required this.solved, required this.total, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = total == 0 ? 0.0 : solved / total;
-    return Row(
-      children: [
-        SizedBox(
-          width: 52,
-          child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
-        ),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: LinearProgressIndicator(value: pct, minHeight: 6, color: color, backgroundColor: context.borderColor),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text('$solved/$total', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.textMuted)),
       ],
     );
   }

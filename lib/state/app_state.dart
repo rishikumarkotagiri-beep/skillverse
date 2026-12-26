@@ -7,6 +7,7 @@ import '../data/syllabus_classes.dart';
 import '../models/skill_models.dart';
 import '../models/syllabus_models.dart';
 import '../services/auth_service.dart';
+import '../services/content_repository.dart';
 import '../services/skill_generator.dart';
 import '../services/tutor_engine.dart';
 
@@ -167,31 +168,31 @@ class AppState extends ChangeNotifier {
       .length;
 
   int get totalSyllabusTopics =>
-      SyllabusClassesData.classes.fold(0, (sum, c) => sum + c.totalTopics);
+      SyllabusClassesData.classes.fold(0, (sum, c) => sum + ContentRepository.topicCountForClass(c));
 
   double classProgress(SyllabusClass cls) {
-    final total = cls.totalTopics;
+    final total = ContentRepository.topicCountForClass(cls);
     if (total == 0) return 0;
     final done = cls.subjects
         .expand((s) => s.chapters)
-        .expand((ch) => ch.topics)
+        .expand((ch) => ContentRepository.topicsFor(ch))
         .where((t) => _completedTopics.contains(t.id))
         .length;
     return (done / total).clamp(0.0, 1.0);
   }
 
   double subjectProgress(SyllabusSubject sub) {
-    final total = sub.totalTopics;
+    final total = ContentRepository.topicCountForSubject(sub);
     if (total == 0) return 0;
     final done = sub.chapters
-        .expand((ch) => ch.topics)
+        .expand((ch) => ContentRepository.topicsFor(ch))
         .where((t) => _completedTopics.contains(t.id))
         .length;
     return (done / total).clamp(0.0, 1.0);
   }
 
   int subjectCompletedTopics(SyllabusSubject sub) => sub.chapters
-      .expand((ch) => ch.topics)
+      .expand((ch) => ContentRepository.topicsFor(ch))
       .where((t) => _completedTopics.contains(t.id))
       .length;
 
@@ -226,6 +227,7 @@ class AppState extends ChangeNotifier {
   // Auth lifecycle
   Future<void> load() async {
     try {
+      await ContentRepository.loadAll();
       final active = await AuthService.getActiveUser();
       if (active != null) {
         await attachUser(active);

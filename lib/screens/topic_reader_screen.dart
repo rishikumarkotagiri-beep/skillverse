@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/syllabus_models.dart';
+import '../services/content_repository.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/concept_diagram.dart';
@@ -225,16 +226,22 @@ class _TopicReaderScreenState extends State<TopicReaderScreen> {
           if (widget.nextTopic != null) ...[
             const SizedBox(height: 10),
             FilledButton.tonalIcon(
-              onPressed: () => Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (_) => TopicReaderScreen(
-                    appState: s,
-                    subject: widget.subject,
-                    chapter: widget.chapter,
-                    topic: widget.nextTopic!,
+              onPressed: () {
+                final all = ContentRepository.topicsFor(widget.chapter);
+                final idx = all.indexWhere((x) => x.id == widget.nextTopic!.id);
+                final afterNext = (idx >= 0 && idx + 1 < all.length) ? all[idx + 1] : null;
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(
+                    builder: (_) => TopicReaderScreen(
+                      appState: s,
+                      subject: widget.subject,
+                      chapter: widget.chapter,
+                      topic: widget.nextTopic!,
+                      nextTopic: afterNext,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
               icon: const Icon(Icons.arrow_forward_rounded),
               label: Text('Next: ${widget.nextTopic!.title}'),
             ),
